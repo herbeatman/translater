@@ -1346,9 +1346,33 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       return { paras, epTitle, novelTitle, nextUrl, prevUrl };
     }
 
+    function deriveWorkMainUrl(url) {
+      if (!url) return '';
+      try {
+        const u = new URL(url);
+        const host = u.hostname.toLowerCase();
+        if (host.includes('kakuyomu.jp')) {
+          const m = u.pathname.match(/^(\/works\/\d+)/);
+          return m ? `${u.origin}${m[1]}` : url;
+        }
+        if (host.includes('syosetu.com')) {
+          const m = u.pathname.match(/^(\/n[a-z0-9]+)/i);
+          return m ? `${u.origin}${m[1]}/` : url;
+        }
+        if (host.includes('syosetu.org')) {
+          const m = u.pathname.match(/^(\/novel\/\d+)/);
+          return m ? `${u.origin}${m[1]}/` : url;
+        }
+        return url;
+      } catch (e) {
+        return '';
+      }
+    }
+
     function parseWorkTocHtml(html, url) {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       let novelTitle = '';
+      let synopsis = '';
       let episodes = [];
       const seen = new Set();
 
@@ -1387,12 +1411,25 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         });
       }
 
+      if (url.includes('kakuyomu.jp')) {
+        synopsis = doc.querySelector('#introduction, .widget-work-introduction')?.textContent.trim()
+          || doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() || '';
+      } else if (url.includes('syosetu.com')) {
+        synopsis = doc.querySelector('#novel_ex, .p-novel__summary')?.textContent.trim()
+          || doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() || '';
+      } else if (url.includes('syosetu.org')) {
+        synopsis = doc.querySelector('#maind .ss, div.ss')?.textContent.trim()
+          || doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() || '';
+      } else {
+        synopsis = doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() || '';
+      }
+
       // Link nextUrl chain automatically
       for (let i = 0; i < episodes.length - 1; i++) {
         episodes[i].nextUrl = episodes[i + 1].url;
       }
 
-      return { novelTitle: novelTitle || '제목 없는 작품', episodes };
+      return { novelTitle: novelTitle || '제목 없는 작품', synopsis: synopsis.slice(0, 1500), episodes };
     }
 
     async function fetchHtmlSmart(url) {
@@ -1884,32 +1921,159 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       };
     }
 
+    async function callGeminiJson(prompt, temperature = 0.25) {
+      const apiKey = state.settings.apiKey.trim();
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `API 오류 (${resp.status})`);
+      }
+      const data = await resp.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      return JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+    }
+
     async function autoExtractTranslationNote() {
+      const url = document.getElementById('input-novel-url').value.trim();
       const sourceText = document.getElementById('input-source-text').value;
       const paragraphs = splitParagraphs(sourceText);
-      if (paragraphs.length === 0) {
-        showToast('먼저 URL에서 원문을 불러오거나 일본어 원문을 입력해주세요.', 'warn');
+      const currentEpNum = parseInt(document.getElementById('input-episode-num').value, 10) || 1;
+
+      if (paragraphs.length === 0 && !url) {
+        showToast('먼저 URL을 입력하거나 일본어 원문을 붙여넣어 주세요.', 'warn');
         return;
       }
 
       const btn = document.getElementById('btn-auto-extract-note');
       const lbl = document.getElementById('btn-auto-note-label');
       btn.disabled = true;
-      lbl.textContent = '분석 중...';
+      lbl.textContent = '작품 분석 중...';
 
       try {
         const currentNote = document.getElementById('input-style-note').value.trim();
         const existingGlossary = state.draftForm.glossary || [];
         const apiKey = state.settings.apiKey.trim();
         let extracted = null;
+        let analyzedEpNums = [];
 
         if (apiKey) {
+          let synopsis = '';
+          let tocSummary = '';
+          let sampledSections = [];
+
+          // STAGE 1: Try fetching work main page (Synopsis + Full TOC up to current episode)
+          const workMainUrl = deriveWorkMainUrl(url);
+          if (workMainUrl) {
+            try {
+              lbl.textContent = '목차 탐색 중...';
+              const mainHtml = await fetchHtmlSmart(workMainUrl);
+              const parsedToc = parseWorkTocHtml(mainHtml, workMainUrl);
+              synopsis = parsedToc.synopsis || '';
+
+              if (parsedToc.episodes.length > 0) {
+                // Scope strictly up to current episode so future plot twists aren't spoiled
+                let upToIdx = parsedToc.episodes.findIndex(e => e.url === url);
+                if (upToIdx < 0) {
+                  upToIdx = Math.min(parsedToc.episodes.length - 1, Math.max(0, currentEpNum - 1));
+                }
+                const scopedEps = parsedToc.episodes.slice(0, upToIdx + 1);
+                tocSummary = scopedEps.map(e => `${e.num}화: ${e.title}`).join('\n');
+
+                let targetEps = [];
+                if (scopedEps.length <= 8) {
+                  // Short work / early chapters: read all episodes up to current
+                  targetEps = scopedEps;
+                } else {
+                  // Long work (e.g. 50th episode of 100): Stage 1 AI picks 6~8 highest-signal key episodes from TOC
+                  lbl.textContent = '핵심 화 선별 중...';
+                  const selectPrompt = `당신은 일본 웹소설 편집자입니다.
+독자가 현재 ${scopedEps.length}화 시점을 번역하려 합니다. 아래 [작품 소개]와 [1~${scopedEps.length}화 목차]를 보고,
+초반 세계관·주인공 설정, 주요 조연 첫 등장, 핵심 아크/전환점이 될 만한 대표 회차 번호를 총 6~8개 골라주세요.
+(1화와 마지막 ${scopedEps.length}화는 반드시 포함하세요.)
+
+반드시 아래 JSON 형식으로만 답하세요:
+{"selectedNums": [1, 2, 14, 27, ${scopedEps.length}]}
+
+[작품 소개]
+${synopsis || '없음'}
+
+[목차]
+${tocSummary.slice(0, 8000)}`;
+
+                  try {
+                    const picked = await callGeminiJson(selectPrompt, 0.2);
+                    const pickedSet = new Set(
+                      (Array.isArray(picked?.selectedNums) ? picked.selectedNums : [])
+                        .map(n => parseInt(n, 10))
+                        .filter(n => n >= 1 && n <= scopedEps.length)
+                    );
+                    pickedSet.add(1);
+                    pickedSet.add(scopedEps.length);
+                    const sortedNums = [...pickedSet].sort((a, b) => a - b).slice(0, 8);
+                    targetEps = sortedNums.map(n => scopedEps[n - 1]).filter(Boolean);
+                  } catch (pickErr) {
+                    // Fallback evenly spaced sampling across early-mid-current
+                    const indices = new Set([0, 1, Math.floor(scopedEps.length * 0.33), Math.floor(scopedEps.length * 0.66), scopedEps.length - 1]);
+                    targetEps = [...indices].sort((a, b) => a - b).map(i => scopedEps[i]).filter(Boolean);
+                  }
+                }
+
+                // STAGE 2: Fetch selected key episodes' bodies
+                for (let i = 0; i < targetEps.length; i++) {
+                  const epObj = targetEps[i];
+                  lbl.textContent = `본문 수집 (${i + 1}/${targetEps.length})`;
+                  analyzedEpNums.push(epObj.num);
+
+                  if (epObj.url === url && paragraphs.length > 0) {
+                    sampledSections.push(`=== [${epObj.num}화: ${epObj.title}] ===\n${paragraphs.join('\n').slice(0, 3000)}`);
+                  } else {
+                    try {
+                      const epHtml = await fetchHtmlSmart(epObj.url);
+                      const parsedEp = parseEpisodeHtml(epHtml, epObj.url);
+                      if (parsedEp.paras.length > 0) {
+                        sampledSections.push(`=== [${epObj.num}화: ${epObj.title}] ===\n${parsedEp.paras.join('\n').slice(0, 2600)}`);
+                      }
+                      if (i < targetEps.length - 1) await new Promise(r => setTimeout(r, 220));
+                    } catch (epErr) {
+                      // Skip failed individual episode gracefully
+                    }
+                  }
+                }
+              }
+            } catch (tocErr) {
+              // If main page fetch fails (e.g., CORS in web preview), silently fall back to current episode text
+            }
+          }
+
+          if (sampledSections.length === 0 && paragraphs.length > 0) {
+            sampledSections.push(`=== [현재 회차] ===\n${paragraphs.join('\n').slice(0, 12000)}`);
+            analyzedEpNums = [currentEpNum];
+          }
+
+          if (sampledSections.length === 0) {
+            throw new Error('분석할 원문을 불러오지 못했습니다. (웹 미리보기에서는 원문을 먼저 붙여넣어 주세요)');
+          }
+
+          lbl.textContent = '노트 생성 중...';
           const existingGlossaryText = existingGlossary.length > 0
             ? existingGlossary.map(g => `${g.src}=${g.tgt}`).join('\n')
             : '없음';
 
-          const prompt = `당신은 일본 웹소설 한국어 번역 전문가입니다.
-아래 일본어 소설 본문을 분석해 번역 일관성을 높이기 위한 [작품 문체·말투 지침]과 [고유명사 용어집]을 추출하세요.
+          const finalPrompt = `당신은 일본 웹소설 한국어 번역 전문가입니다.
+아래 작품의 [작품 소개], [목차], [선별된 핵심 회차 본문]을 종합 분석해 번역 일관성을 높이는 [작품 문체·말투 지침]과 [고유명사 용어집]을 작성하세요.
 
 [기존 문체 지침]
 ${currentNote || '없음'}
@@ -1917,43 +2081,28 @@ ${currentNote || '없음'}
 [기존 용어집]
 ${existingGlossaryText}
 
+[작품 소개]
+${synopsis || '없음'}
+
+[목차 요약]
+${tocSummary ? tocSummary.slice(0, 4000) : '없음'}
+
 [요구사항]
-1. 반드시 아래 JSON 형식으로만 응답하세요 (코드블록이나 부연 설명 없이 순수 JSON만 출력).
-2. styleNote: 기존 지침을 유지·보완하여, 주인공과 주요 등장인물의 1인칭/말투(반말·존댓말), 작품 분위기, 문체 유의사항을 2~4문장으로 간결하게 정리.
-3. glossary: 본문에 등장하는 인명, 지명, 마법·스킬명, 단체명, 특이 용어를 {"src": "일본어원문", "tgt": "한국어통용표기"} 배열로 추출. 기존 용어집에 이미 있는 항목은 제외하고 새로 추가할 항목만 포함.
+1. 반드시 아래 JSON 형식으로만 응답하세요 (부연 설명 없이 순수 JSON).
+2. styleNote: 기존 지침을 유지·보완하여, 작품 장르/분위기, 주인공과 주요 등장인물별 1인칭·말투(반말/존댓말/특유 어조), 인터넷 게시판이나 특수 문체 처리 원칙을 3~6줄로 명확하게 정리.
+3. glossary: 본문과 소개글에 등장하는 인명, 호칭, 지명, 스킬·마법명, 단체명, 특이 용어를 {"src": "일본어원문", "tgt": "한국어통용표기"} 배열로 최대한 꼼꼼하게 추출. 기존 용어집에 이미 있는 항목은 제외하고 새로 추가할 항목만 포함.
 
 출력 JSON 형식:
 {"styleNote": "...", "glossary": [{"src": "...", "tgt": "..."}]}
 
-[일본어 본문]
-${paragraphs.join('\n').slice(0, 12000)}`;
+[선별된 핵심 회차 본문]
+${sampledSections.join('\n\n').slice(0, 26000)}`;
 
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const resp = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig: {
-                temperature: 0.3,
-                responseMimeType: 'application/json'
-              }
-            })
-          });
-
-          if (!resp.ok) {
-            const errData = await resp.json().catch(() => ({}));
-            throw new Error(errData?.error?.message || `API 오류 (${resp.status})`);
-          }
-
-          const data = await resp.json();
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-          const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-          extracted = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+          extracted = await callGeminiJson(finalPrompt, 0.3);
         } else {
           await new Promise(r => setTimeout(r, 350));
           extracted = demoExtractNote(paragraphs, existingGlossary);
+          analyzedEpNums = [currentEpNum];
         }
 
         if (extracted && typeof extracted.styleNote === 'string' && extracted.styleNote.trim()) {
@@ -1976,10 +2125,13 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
         }
 
         renderGlossaryList();
+        const epSummary = analyzedEpNums.length > 1
+          ? `핵심 ${analyzedEpNums.length}화(${analyzedEpNums.join(',')}화) 분석 완료`
+          : 'AI 번역 노트 정리 완료';
         showToast(
           apiKey
-            ? `AI 번역 노트 정리 완료 (새 고유명사 ${addedCount}건 추가)`
-            : `데모 모드로 노트 추출 완료 (고유명사 ${addedCount}건 추가)`,
+            ? `${epSummary} · 새 고유명사 ${addedCount}건 추가`
+            : `데모 모드 노트 추출 완료 (고유명사 ${addedCount}건 추가)`,
           'success'
         );
       } catch (err) {
