@@ -243,12 +243,74 @@
     <!-- ======================================================= -->
     <section id="view-translate" class="hidden w-full max-w-2xl mx-auto px-4 pt-4 pb-28 space-y-4">
 
-      <!-- URL Fetch Card -->
-      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+      <!-- Translate Mode Switcher (단일 회차 vs 작품 목차 일괄) -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-200/70 dark:bg-darkcard rounded-2xl border border-slate-200/60 dark:border-slate-800">
+        <button id="btn-mode-single" type="button" class="py-2 rounded-xl text-xs font-bold bg-white dark:bg-darkelev text-emerald-600 dark:text-emerald-400 shadow-sm transition whitespace-nowrap">단일 회차 번역</button>
+        <button id="btn-mode-batch" type="button" class="py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 transition whitespace-nowrap">작품 목차 일괄 번역</button>
+      </div>
+
+      <!-- BATCH TOC PANEL (작품 목차 통째로 불러오기 & 구간 일괄 번역) -->
+      <div id="panel-batch-toc" class="hidden bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">작품 목차 통째로 가져오기</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">작품 메인 URL을 넣으면 전체 회차를 불러와 한 번에 번역합니다.</p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <input id="input-toc-url" type="url" placeholder="작품 메인 주소 (예: https://kakuyomu.jp/works/...)" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btn-fetch-toc" type="button" class="col-span-2 py-2.5 px-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 active:scale-95">
+              <i data-lucide="list-tree" class="w-4 h-4"></i>
+              <span id="btn-fetch-toc-label">목차 불러오기</span>
+            </button>
+            <button id="btn-sample-toc" type="button" class="col-span-1 py-2.5 px-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-xl whitespace-nowrap active:scale-95 transition">샘플 목차</button>
+          </div>
+        </div>
+
+        <!-- Loaded TOC Episode Selection -->
+        <div id="batch-toc-result" class="hidden space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div id="batch-novel-title" class="text-sm font-bold text-slate-900 dark:text-white truncate">작품명</div>
+              <div id="batch-novel-meta" class="text-[11px] text-slate-500 dark:text-slate-400">총 0화</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btn-batch-select-5" type="button" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-darkelev text-[11px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">미번역 5화</button>
+              <button id="btn-batch-clear" type="button" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-darkelev text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">해제</button>
+            </div>
+          </div>
+
+          <div id="batch-ep-list" class="max-h-60 overflow-y-auto space-y-1.5 pr-1"></div>
+
+          <!-- Batch Progress Bar -->
+          <div id="batch-progress-wrap" class="hidden space-y-1.5 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/60">
+            <div class="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              <span id="batch-progress-text">번역 준비 중...</span>
+              <span id="batch-progress-pct" class="tabular-nums">0%</span>
+            </div>
+            <div class="w-full h-2 bg-emerald-200/60 dark:bg-emerald-900/60 rounded-full overflow-hidden">
+              <div id="batch-progress-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btn-run-batch" type="button" class="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+              <span id="btn-run-batch-label">선택한 0화 일괄 번역 시작</span>
+            </button>
+            <button id="btn-stop-batch" type="button" class="hidden px-4 py-3 bg-rose-600 text-white text-xs font-bold rounded-xl whitespace-nowrap">중단</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- URL Fetch Card (Single Episode) -->
+      <div id="panel-single-url" class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h2 class="text-sm font-bold text-slate-900 dark:text-white">소설 회차 URL 불러오기</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">카쿠요무 · 나로우 · 하멜른 · 녹턴 지원</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">카쿠요무 · 나로우 · 하멜른 · 녹턴 (루비·다음화 자동 인식)</p>
           </div>
           <span id="detected-site-badge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0"></span>
         </div>
@@ -406,6 +468,22 @@
           </div>
           <input id="setting-sync-reader-dark" type="checkbox" class="w-5 h-5 rounded accent-emerald-600 shrink-0" />
         </label>
+
+        <label class="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">일본어 루비(후리가나) 보존 파싱</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">異能《ギフト》 같은 루비를 보존해 번역 뉘앙스를 살립니다.</div>
+          </div>
+          <input id="setting-preserve-ruby" type="checkbox" class="w-5 h-5 rounded accent-emerald-600 shrink-0" />
+        </label>
+
+        <label class="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">읽는 동안 다음 화 백그라운드 미리 번역</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">65% 이상 읽으면 다음 화를 미리 번역해 대기 시간 없이 이어봅니다.</div>
+          </div>
+          <input id="setting-auto-prefetch" type="checkbox" class="w-5 h-5 rounded accent-emerald-600 shrink-0" />
+        </label>
       </div>
 
       <!-- Gemini API Settings Card -->
@@ -541,9 +619,13 @@
       <!-- Reader Content Body (Tap center to toggle bars) -->
       <article id="reader-content-area" class="flex-1 w-full max-w-2xl mx-auto pt-20 pb-28 cursor-pointer select-text" style="padding-left: 22px; padding-right: 22px;">
         <!-- Editorial Chapter Header -->
-        <header id="reader-chapter-header" class="pb-6 mb-7 border-b" style="border-color: var(--r-border);">
-          <div id="reader-header-novel" class="text-xs font-medium reader-muted mb-1.5">작품명</div>
+        <header id="reader-chapter-header" class="pb-5 mb-7 border-b" style="border-color: var(--r-border);">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div id="reader-header-novel" class="text-xs font-medium reader-muted truncate">작품명</div>
+            <span id="reader-prefetch-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold whitespace-nowrap shrink-0">다음 화 준비됨</span>
+          </div>
           <h2 id="reader-header-episode" class="text-xl font-bold leading-snug tracking-tight">회차 제목</h2>
+          <p class="text-[11px] reader-muted mt-2 opacity-75">팁: 어색한 문단을 길게 누르면 원문 확인 · 부분 재번역 · 고유명사 추가가 바로 됩니다.</p>
         </header>
 
         <!-- Paragraphs -->
@@ -750,6 +832,59 @@
   </div>
 
   <!-- ========================================================= -->
+  <!-- BOTTOM SHEET: PARAGRAPH QUICK EDIT / RE-TRANSLATE         -->
+  <!-- ========================================================= -->
+  <div id="modal-para-action" class="hidden fixed inset-0 z-[55] bg-black/55 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel bg-white dark:bg-darkcard text-slate-900 dark:text-slate-100 rounded-t-3xl w-full max-w-2xl p-5 safe-bottom shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto">
+      <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1"></div>
+
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold">문단 빠른 수정 · 재번역</h3>
+          <p id="para-action-idx-label" class="text-[11px] text-slate-500 dark:text-slate-400">1번째 문단</p>
+        </div>
+        <button id="btn-close-para-action" type="button" class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-darkelev text-slate-500 dark:text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Original Japanese Text -->
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-darkelev border border-slate-200/70 dark:border-slate-700/70 space-y-1">
+        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">일본어 원문</span>
+        <p id="para-action-orig" class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed select-text">(원문 없음)</p>
+      </div>
+
+      <!-- Editable Korean Translation -->
+      <div class="space-y-1.5">
+        <label for="para-action-trans" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">한국어 번역문 (직접 수정 가능)</label>
+        <textarea id="para-action-trans" rows="3" class="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed"></textarea>
+      </div>
+
+      <!-- Optional Re-translate Hint + Buttons -->
+      <div class="space-y-2">
+        <input id="para-action-hint" type="text" placeholder="재번역 요청 힌트 (선택: 예) 반말로, 의역 자연스럽게)" class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-para-retranslate" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span id="btn-para-retranslate-label">이 문단만 AI 재번역</span>
+          </button>
+          <button id="btn-para-save" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold active:scale-95 transition">수정 저장</button>
+        </div>
+      </div>
+
+      <!-- Quick Add to Glossary -->
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300">이 작품 고유명사 사전에 바로 추가</span>
+        <div class="grid grid-cols-11 gap-1.5">
+          <input id="para-glossary-src" type="text" placeholder="원어" class="col-span-4 px-2.5 py-2 text-xs bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="para-glossary-tgt" type="text" placeholder="번역어" class="col-span-4 px-2.5 py-2 text-xs bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btn-para-add-glossary" type="button" class="col-span-3 py-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold rounded-xl whitespace-nowrap active:scale-95 transition">사전 추가</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
   <!-- IN-PAGE CONFIRMATION MODAL (No browser confirm())         -->
   <!-- ========================================================= -->
   <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-5">
@@ -779,6 +914,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 직역투를 피하며 웹소설 특유의 호흡과 감정이 살도록 자연스럽게 의역하되, 원문의 말투와 내용은 철저히 유지.
 원문의 사실 관계를 왜곡하거나 고유명사의 과한 현지화 금지.
 일본어 고유명사는 대중에게 친숙한 서브컬처 통용 표기를 우선하고, 불확실하다면 실제 일본어 발음에 가깝게 표기.
+원문에 漢字《ルビ》 형태의 루비(후리가나)가 있다면 단순 발음 표기는 자연스럽게 녹이고, 중의적 의미나 특수 명칭(예: 異能《ギフト》)은 문맥에 맞게 루비의 의도를 살려 번역.
 
 [작품별 번역 노트 및 고유명사]
 {{note}}`;
@@ -804,6 +940,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
             num: 1,
             title: '제1화 왕도를 떠나 변경으로',
             url: 'https://kakuyomu.jp/works/16817330651409602226/episodes/16817330651409684038',
+            nextUrl: 'https://kakuyomu.jp/works/16817330651409602226/episodes/16817330651409684099',
             sourceParagraphs: [
               '「レオン、お前は今日をもってクビだ」',
               '王都の錬金術ギルドでそう告げられたとき、俺は不思議と怒りを感じなかった。',
@@ -907,6 +1044,8 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       libraryLayout: 'list', // 'list' | 'grid'
       appTheme: 'system',    // 'light' | 'dark' | 'system'
       syncReaderDark: true,
+      preserveRuby: true,
+      autoPrefetch: true,
       settings: {
         apiKey: '',
         model: 'gemini-4-hydrogen',
@@ -990,6 +1129,10 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     let readerChromeVisible = true;
     let tocTargetNovelId = null;
     let confirmCallback = null;
+    let batchState = { novelId: null, selectedNums: new Set(), running: false, stopRequested: false };
+    let prefetchInFlight = new Set();
+    let activeParaContext = null; // { novelId, epNum, paraIdx }
+    let scrollSaveTimer = null;
 
     // =========================================================
     // 4. THEME & DARK MODE MANAGEMENT
@@ -1035,6 +1178,10 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 
       const syncChk = document.getElementById('setting-sync-reader-dark');
       if (syncChk) syncChk.checked = !!state.syncReaderDark;
+      const rubyChk = document.getElementById('setting-preserve-ruby');
+      if (rubyChk) rubyChk.checked = state.preserveRuby !== false;
+      const prefChk = document.getElementById('setting-auto-prefetch');
+      if (prefChk) prefChk.checked = state.autoPrefetch !== false;
 
       if (state.activeTab === 'reader') {
         applyReaderTheme();
@@ -1133,6 +1280,170 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         .filter(line => line.length > 0);
     }
 
+    function resolveAbsUrl(href, baseUrl) {
+      if (!href) return '';
+      try {
+        return new URL(href, baseUrl).href;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function extractTextWithRuby(el) {
+      if (!el) return '';
+      if (!state.preserveRuby) return el.textContent.trim();
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll('ruby').forEach(ruby => {
+        const rts = Array.from(ruby.querySelectorAll('rt')).map(n => n.textContent.trim()).filter(Boolean).join('');
+        ruby.querySelectorAll('rt, rp').forEach(n => n.remove());
+        const base = ruby.textContent.trim();
+        const replacement = (base && rts && base !== rts) ? `${base}《${rts}》` : (base || rts);
+        ruby.replaceWith(document.createTextNode(replacement));
+      });
+      return clone.textContent.trim();
+    }
+
+    function parseEpisodeHtml(html, url) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      let paras = [];
+      let epTitle = '';
+      let novelTitle = '';
+      let nextUrl = '';
+      let prevUrl = '';
+
+      if (url.includes('kakuyomu.jp')) {
+        epTitle = doc.querySelector('.widget-episodeTitle')?.textContent.trim() || '';
+        novelTitle = doc.querySelector('#contentMain-header-workTitle, .widget-workTitle')?.textContent.trim() || '';
+        paras = Array.from(doc.querySelectorAll('.widget-episodeBody p')).map(extractTextWithRuby).filter(Boolean);
+        const nextA = doc.querySelector('#contentMain-readNextEpisode, a[data-test="next-episode-link"], a[rel="next"]')
+          || Array.from(doc.querySelectorAll('a[href*="/episodes/"]')).find(a => /次のエピソード|次へ/.test(a.textContent));
+        const prevA = doc.querySelector('#contentMain-readPreviousEpisode, a[rel="prev"]');
+        nextUrl = resolveAbsUrl(nextA?.getAttribute('href'), url);
+        prevUrl = resolveAbsUrl(prevA?.getAttribute('href'), url);
+      } else if (url.includes('syosetu.com')) {
+        epTitle = doc.querySelector('.novel_subtitle, .p-novel__title')?.textContent.trim() || '';
+        novelTitle = doc.querySelector('.novel_title, .p-novel__series a')?.textContent.trim() || '';
+        paras = Array.from(doc.querySelectorAll('#novel_honbun p, .p-novel__body p')).map(extractTextWithRuby).filter(Boolean);
+        const nextA = doc.querySelector('.c-pager__item--next, a[rel="next"]')
+          || Array.from(doc.querySelectorAll('.novel_bn a, .c-pager a')).find(a => /次へ/.test(a.textContent));
+        const prevA = doc.querySelector('.c-pager__item--before, a[rel="prev"]')
+          || Array.from(doc.querySelectorAll('.novel_bn a, .c-pager a')).find(a => /前へ/.test(a.textContent));
+        nextUrl = resolveAbsUrl(nextA?.getAttribute('href'), url);
+        prevUrl = resolveAbsUrl(prevA?.getAttribute('href'), url);
+      } else if (url.includes('syosetu.org')) {
+        epTitle = doc.querySelector('span[style*="font-size:120%"], .ss')?.textContent.trim() || '';
+        novelTitle = doc.querySelector('title')?.textContent.split('-')[0].trim() || '';
+        paras = Array.from(doc.querySelectorAll('#honbun p')).map(extractTextWithRuby).filter(Boolean);
+        const nextA = doc.querySelector('a.next_page_link, a[rel="next"]')
+          || Array.from(doc.querySelectorAll('a')).find(a => /次の話|次へ/.test(a.textContent));
+        nextUrl = resolveAbsUrl(nextA?.getAttribute('href'), url);
+      }
+
+      if (paras.length === 0) {
+        paras = Array.from(doc.querySelectorAll('p')).map(extractTextWithRuby).filter(Boolean);
+      }
+
+      return { paras, epTitle, novelTitle, nextUrl, prevUrl };
+    }
+
+    function parseWorkTocHtml(html, url) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      let novelTitle = '';
+      let episodes = [];
+      const seen = new Set();
+
+      const pushEp = (title, href) => {
+        const abs = resolveAbsUrl(href, url);
+        if (!abs || seen.has(abs)) return;
+        seen.add(abs);
+        episodes.push({
+          num: episodes.length + 1,
+          title: (title || `제${episodes.length + 1}화`).replace(/\s+/g, ' ').trim(),
+          url: abs,
+          sourceParagraphs: [],
+          translatedParagraphs: null
+        });
+      };
+
+      if (url.includes('kakuyomu.jp')) {
+        novelTitle = doc.querySelector('#workTitle a, #workTitle, h1')?.textContent.trim() || '';
+        const links = doc.querySelectorAll('.widget-toc-episode a, a[href*="/episodes/"]');
+        links.forEach(a => {
+          const href = a.getAttribute('href') || '';
+          if (!href.includes('/episodes/')) return;
+          const t = a.querySelector('.widget-toc-episode-titleLabel')?.textContent || a.textContent;
+          pushEp(t, href);
+        });
+      } else if (url.includes('syosetu.com')) {
+        novelTitle = doc.querySelector('.novel_title, .p-novel__title, h1')?.textContent.trim() || '';
+        const links = doc.querySelectorAll('.novel_sublist2 a, .p-eplist__subtitle');
+        links.forEach(a => pushEp(a.textContent, a.getAttribute('href')));
+      } else if (url.includes('syosetu.org')) {
+        novelTitle = doc.querySelector('span[itemprop="name"], h1, title')?.textContent.trim() || '';
+        const links = doc.querySelectorAll('#maind a[href$=".html"], a[href*="/novel/"]');
+        links.forEach(a => {
+          const href = a.getAttribute('href') || '';
+          if (/\d+\.html$/.test(href)) pushEp(a.textContent, href);
+        });
+      }
+
+      // Link nextUrl chain automatically
+      for (let i = 0; i < episodes.length - 1; i++) {
+        episodes[i].nextUrl = episodes[i + 1].url;
+      }
+
+      return { novelTitle: novelTitle || '제목 없는 작품', episodes };
+    }
+
+    async function fetchHtmlSmart(url) {
+      const proxy = state.settings.corsProxy.trim();
+      const targetUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
+      const res = await fetch(targetUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
+    }
+
+    async function translateParagraphsWithAI(paragraphs, styleNote, glossary) {
+      const apiKey = state.settings.apiKey.trim();
+      if (!apiKey) {
+        await new Promise(r => setTimeout(r, 380));
+        return demoTranslateParagraphs(paragraphs, glossary);
+      }
+
+      const noteBlock = [
+        styleNote ? `- 번역 지침: ${styleNote}` : '',
+        (glossary && glossary.length > 0) ? `- 고유명사/치환: ${glossary.map(g => `${g.src} -> ${g.tgt}`).join(', ')}` : ''
+      ].filter(Boolean).join('\n') || '없음';
+
+      const systemInstruction = state.settings.systemPrompt.replace('{{note}}', noteBlock);
+      const userPayload = buildColomoXmlInput(paragraphs);
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts: [{ text: userPayload }] }],
+          generationConfig: {
+            temperature: Number(state.settings.temperature) || 0.7,
+            topP: 0.85
+          }
+        })
+      });
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `API 오류 (${resp.status})`);
+      }
+
+      const data = await resp.json();
+      const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!rawOut) throw new Error('API 응답이 비어 있습니다.');
+
+      return parseColomoXmlOutput(rawOut, paragraphs.length, glossary);
+    }
+
     // =========================================================
     // 6. NAVIGATION & HEADER
     // =========================================================
@@ -1178,7 +1489,6 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         readerChromeVisible = true;
         updateReaderChromeVisibility();
         renderReader();
-        window.scrollTo({ top: 0, behavior: 'instant' });
       }
     }
 
@@ -1767,14 +2077,16 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
           novel.updatedAt = new Date().toISOString();
         }
 
+        const nextUrlVal = state.draftForm.nextUrl || '';
         let ep = novel.episodes.find(e => e.num === episodeNum);
         if (!ep) {
-          ep = { num: episodeNum, title: episodeTitle, url, sourceParagraphs: paragraphs, translatedParagraphs };
+          ep = { num: episodeNum, title: episodeTitle, url, nextUrl: nextUrlVal, sourceParagraphs: paragraphs, translatedParagraphs };
           novel.episodes.push(ep);
           novel.episodes.sort((a, b) => a.num - b.num);
         } else {
           ep.title = episodeTitle;
           ep.url = url || ep.url;
+          if (nextUrlVal) ep.nextUrl = nextUrlVal;
           ep.sourceParagraphs = paragraphs;
           ep.translatedParagraphs = translatedParagraphs;
         }
@@ -1911,6 +2223,191 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
       const pct = Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100)));
       document.getElementById('reader-progress-line').style.width = `${pct}%`;
       document.getElementById('reader-progress-pct').textContent = `${pct}%`;
+
+      // Auto-save reading scroll position (debounced)
+      clearTimeout(scrollSaveTimer);
+      scrollSaveTimer = setTimeout(() => {
+        const novel = state.novels.find(n => n.id === state.currentReader.novelId);
+        const ep = novel?.episodes.find(e => e.num === state.currentReader.episodeNum);
+        if (ep) {
+          ep.scrollY = Math.round(scrollTop);
+          ep.scrollPct = pct;
+          saveState();
+        }
+      }, 350);
+
+      // Auto-prefetch next episode when scrolled past 65%
+      if (pct >= 65 && state.autoPrefetch !== false) {
+        maybePrefetchNextEpisode();
+      }
+    }
+
+    async function maybePrefetchNextEpisode() {
+      const novel = state.novels.find(n => n.id === state.currentReader.novelId);
+      if (!novel) return;
+      const sortedEps = [...novel.episodes].sort((a, b) => a.num - b.num);
+      const curIdx = sortedEps.findIndex(e => e.num === state.currentReader.episodeNum);
+      if (curIdx < 0) return;
+      const curEp = sortedEps[curIdx];
+      let nextEp = sortedEps[curIdx + 1] || null;
+      const key = `${novel.id}:${curEp.num + 1}`;
+      if (prefetchInFlight.has(key)) return;
+
+      // Already translated? Show ready badge
+      if (nextEp && nextEp.translatedParagraphs && nextEp.translatedParagraphs.length > 0) {
+        const badge = document.getElementById('reader-prefetch-badge');
+        if (badge) { badge.textContent = '다음 화 준비됨'; badge.classList.remove('hidden'); }
+        return;
+      }
+
+      // Only prefetch automatically if we have source text OR a nextUrl + API key (or sample)
+      const targetUrl = nextEp?.url || curEp.nextUrl || '';
+      const hasSource = nextEp && nextEp.sourceParagraphs && nextEp.sourceParagraphs.length > 0;
+      if (!hasSource && !targetUrl) return;
+      if (!hasSource && !state.settings.apiKey.trim()) return;
+
+      prefetchInFlight.add(key);
+      const badge = document.getElementById('reader-prefetch-badge');
+      if (badge) { badge.textContent = '다음 화 미리 번역 중...'; badge.classList.remove('hidden'); }
+
+      try {
+        let paras = hasSource ? nextEp.sourceParagraphs : [];
+        let epTitle = nextEp?.title || `제${curEp.num + 1}화`;
+        let fetchedNextUrl = nextEp?.nextUrl || '';
+
+        if (!hasSource && targetUrl) {
+          const html = await fetchHtmlSmart(targetUrl);
+          const parsed = parseEpisodeHtml(html, targetUrl);
+          if (parsed.paras.length === 0) return;
+          paras = parsed.paras;
+          if (parsed.epTitle) epTitle = parsed.epTitle;
+          if (parsed.nextUrl) fetchedNextUrl = parsed.nextUrl;
+        }
+
+        const translated = await translateParagraphsWithAI(paras, novel.styleNote, novel.glossary);
+        if (!nextEp) {
+          nextEp = {
+            num: curEp.num + 1,
+            title: epTitle,
+            url: targetUrl,
+            nextUrl: fetchedNextUrl,
+            sourceParagraphs: paras,
+            translatedParagraphs: translated
+          };
+          novel.episodes.push(nextEp);
+          novel.episodes.sort((a, b) => a.num - b.num);
+        } else {
+          nextEp.title = epTitle;
+          nextEp.sourceParagraphs = paras;
+          nextEp.translatedParagraphs = translated;
+          if (fetchedNextUrl) nextEp.nextUrl = fetchedNextUrl;
+        }
+        saveState();
+        if (state.activeTab === 'reader' && state.currentReader.novelId === novel.id && state.currentReader.episodeNum === curEp.num) {
+          if (badge) { badge.textContent = '다음 화 준비됨'; badge.classList.remove('hidden'); }
+          const nextLbl = document.getElementById('btn-next-label');
+          const endNextLbl = document.getElementById('btn-end-next-label');
+          if (nextLbl) nextLbl.textContent = '다음 화';
+          if (endNextLbl) endNextLbl.textContent = '다음 화 읽기';
+        }
+      } catch (e) {
+        if (badge) badge.classList.add('hidden');
+      } finally {
+        prefetchInFlight.delete(key);
+      }
+    }
+
+    async function oneClickTranslateAndOpenNext(novel, curEp, existingNextEp) {
+      const targetUrl = existingNextEp?.url || curEp.nextUrl || '';
+      const hasSource = existingNextEp && existingNextEp.sourceParagraphs && existingNextEp.sourceParagraphs.length > 0;
+      const nextNum = existingNextEp ? existingNextEp.num : curEp.num + 1;
+
+      if (!hasSource && !targetUrl) {
+        state.draftForm = {
+          url: novel.urlBase || '',
+          site: novel.site,
+          title: novel.title,
+          episodeNum: nextNum,
+          episodeTitle: `제${nextNum}화`,
+          sourceText: '',
+          styleNote: novel.styleNote || '',
+          glossary: [...(novel.glossary || [])]
+        };
+        switchTab('translate');
+        showToast(`${nextNum}화 URL을 입력해 이어서 번역하세요.`, 'info');
+        return;
+      }
+
+      showToast(`${nextNum}화를 불러와 바로 번역하는 중...`, 'info');
+      try {
+        let paras = hasSource ? existingNextEp.sourceParagraphs : [];
+        let epTitle = existingNextEp?.title || `제${nextNum}화`;
+        let nextNextUrl = existingNextEp?.nextUrl || '';
+
+        if (!hasSource && targetUrl) {
+          const html = await fetchHtmlSmart(targetUrl);
+          const parsed = parseEpisodeHtml(html, targetUrl);
+          if (parsed.paras.length === 0) throw new Error('본문을 추출하지 못했습니다.');
+          paras = parsed.paras;
+          if (parsed.epTitle) epTitle = parsed.epTitle;
+          if (parsed.nextUrl) nextNextUrl = parsed.nextUrl;
+        }
+
+        const translated = await translateParagraphsWithAI(paras, novel.styleNote, novel.glossary);
+        let epObj = existingNextEp;
+        if (!epObj) {
+          epObj = {
+            num: nextNum,
+            title: epTitle,
+            url: targetUrl,
+            nextUrl: nextNextUrl,
+            sourceParagraphs: paras,
+            translatedParagraphs: translated
+          };
+          novel.episodes.push(epObj);
+          novel.episodes.sort((a, b) => a.num - b.num);
+        } else {
+          epObj.title = epTitle;
+          epObj.sourceParagraphs = paras;
+          epObj.translatedParagraphs = translated;
+          if (nextNextUrl) epObj.nextUrl = nextNextUrl;
+        }
+        novel.updatedAt = new Date().toISOString();
+        saveState();
+        showToast(`${epTitle} 번역 완료!`, 'success');
+        openReader(novel.id, epObj.num);
+      } catch (err) {
+        showToast(`자동 불러오기 실패: ${err.message}`, 'warn');
+        state.draftForm = {
+          url: targetUrl || novel.urlBase || '',
+          site: novel.site,
+          title: novel.title,
+          episodeNum: nextNum,
+          episodeTitle: existingNextEp?.title || `제${nextNum}화`,
+          sourceText: hasSource ? existingNextEp.sourceParagraphs.join('\n') : '',
+          styleNote: novel.styleNote || '',
+          glossary: [...(novel.glossary || [])]
+        };
+        switchTab('translate');
+      }
+    }
+
+    function openParagraphActionSheet(novelId, epNum, paraIdx) {
+      const novel = state.novels.find(n => n.id === novelId);
+      const ep = novel?.episodes.find(e => e.num === epNum);
+      if (!novel || !ep) return;
+      activeParaContext = { novelId, epNum, paraIdx };
+      const orig = (ep.sourceParagraphs && ep.sourceParagraphs[paraIdx]) || '';
+      const trans = (ep.translatedParagraphs && ep.translatedParagraphs[paraIdx]) || '';
+
+      document.getElementById('para-action-idx-label').textContent = `${ep.title} · ${paraIdx + 1}번째 문단`;
+      document.getElementById('para-action-orig').textContent = orig || '(저장된 일본어 원문 없음)';
+      document.getElementById('para-action-trans').value = trans;
+      document.getElementById('para-action-hint').value = '';
+      document.getElementById('para-glossary-src').value = '';
+      document.getElementById('para-glossary-tgt').value = '';
+      document.getElementById('modal-para-action').classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
     }
 
     window.addEventListener('scroll', updateReadingProgress, { passive: true });
@@ -1967,39 +2464,63 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
           }
 
           const transP = document.createElement('p');
-          transP.className = 'leading-[inherit] break-keep';
+          transP.className = 'leading-[inherit] break-keep rounded-lg transition-colors active:bg-emerald-500/10';
           transP.textContent = kr;
           block.appendChild(transP);
+
+          // Long-press (mobile 450ms) & right-click (desktop) for quick edit/re-translate/glossary
+          let pressTimer = null;
+          let startY = 0;
+          block.addEventListener('touchstart', (ev) => {
+            startY = ev.touches[0].clientY;
+            pressTimer = setTimeout(() => {
+              pressTimer = null;
+              openParagraphActionSheet(novel.id, ep.num, idx);
+            }, 460);
+          }, { passive: true });
+          block.addEventListener('touchmove', (ev) => {
+            if (pressTimer && Math.abs(ev.touches[0].clientY - startY) > 10) {
+              clearTimeout(pressTimer);
+              pressTimer = null;
+            }
+          }, { passive: true });
+          block.addEventListener('touchend', () => {
+            if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+          });
+          block.addEventListener('contextmenu', (ev) => {
+            ev.preventDefault();
+            openParagraphActionSheet(novel.id, ep.num, idx);
+          });
 
           container.appendChild(block);
         });
       }
 
-      // Prev / Next Logic
+      // Reset prefetch badge
+      const prefBadge = document.getElementById('reader-prefetch-badge');
+      if (prefBadge) prefBadge.classList.add('hidden');
+
+      // Prev / Next Logic (supports One-Click Next Episode Translation)
       const sortedEps = [...novel.episodes].sort((a, b) => a.num - b.num);
       const curIdx = sortedEps.findIndex(e => e.num === ep.num);
       const prevEp = curIdx > 0 ? sortedEps[curIdx - 1] : null;
       const nextEp = curIdx >= 0 && curIdx < sortedEps.length - 1 ? sortedEps[curIdx + 1] : null;
+      const nextHasTrans = !!(nextEp && nextEp.translatedParagraphs && nextEp.translatedParagraphs.length > 0);
+      const canAutoTranslateNext = !nextHasTrans && !!(nextEp || ep.nextUrl);
+
+      if (nextHasTrans && prefBadge) {
+        prefBadge.textContent = '다음 화 준비됨';
+        prefBadge.classList.remove('hidden');
+      }
 
       document.getElementById('reader-ep-counter').textContent = `${curIdx + 1} / ${sortedEps.length}화`;
 
       const goPrev = () => prevEp && openReader(novel.id, prevEp.num);
       const goNext = () => {
-        if (nextEp) {
+        if (nextHasTrans) {
           openReader(novel.id, nextEp.num);
         } else {
-          state.draftForm = {
-            url: novel.urlBase || '',
-            site: novel.site,
-            title: novel.title,
-            episodeNum: ep.num + 1,
-            episodeTitle: `제${ep.num + 1}화`,
-            sourceText: '',
-            styleNote: novel.styleNote || '',
-            glossary: [...(novel.glossary || [])]
-          };
-          switchTab('translate');
-          showToast(`${ep.num + 1}화 원문을 입력해 이어서 번역하세요.`, 'info');
+          oneClickTranslateAndOpenNext(novel, ep, nextEp);
         }
       };
 
@@ -2015,13 +2536,23 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
       const endNext = document.getElementById('btn-end-next');
       const endNextLbl = document.getElementById('btn-end-next-label');
 
-      const nextText = nextEp ? (nextEp.translatedParagraphs ? '다음 화' : '다음 화 번역') : '다음 화 추가';
-      nextLbl.textContent = nextText;
-      endNextLbl.textContent = nextEp ? (nextEp.translatedParagraphs ? '다음 화 읽기' : '다음 화 번역하기') : '다음 화 추가 번역';
+      nextLbl.textContent = nextHasTrans ? '다음 화' : (canAutoTranslateNext ? '다음 화 번역' : '다음 화 추가');
+      endNextLbl.textContent = nextHasTrans ? '다음 화 읽기' : (canAutoTranslateNext ? '원클릭 다음 화 번역' : '다음 화 추가 번역');
       nextBtn.onclick = goNext;
       endNext.onclick = goNext;
 
-      setTimeout(updateReadingProgress, 50);
+      // Restore saved reading scroll position
+      setTimeout(() => {
+        if (ep.scrollY && ep.scrollY > 80) {
+          window.scrollTo({ top: ep.scrollY, behavior: 'instant' });
+          if (ep.scrollPct && ep.scrollPct >= 5 && ep.scrollPct < 98) {
+            showToast(`읽던 위치(${ep.scrollPct}%)로 이동했습니다.`, 'info');
+          }
+        } else {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+        updateReadingProgress();
+      }, 60);
     }
 
     function openTocModal(novelId) {
@@ -2111,42 +2642,19 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
       btn.disabled = true;
       lbl.textContent = '불러오는 중...';
 
-      const proxy = state.settings.corsProxy.trim();
-      const targetUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
       try {
-        const res = await fetch(targetUrl);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const html = await res.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        let paras = [];
-        let epTitle = '';
-        let novelTitle = '';
-
-        if (url.includes('kakuyomu.jp')) {
-          epTitle = doc.querySelector('.widget-episodeTitle')?.textContent.trim() || '';
-          novelTitle = doc.querySelector('#contentMain-header-workTitle, .widget-workTitle')?.textContent.trim() || '';
-          paras = Array.from(doc.querySelectorAll('.widget-episodeBody p')).map(p => p.textContent.trim()).filter(Boolean);
-        } else if (url.includes('syosetu.com')) {
-          epTitle = doc.querySelector('.novel_subtitle, .p-novel__title')?.textContent.trim() || '';
-          novelTitle = doc.querySelector('.novel_title, .p-novel__series a')?.textContent.trim() || '';
-          paras = Array.from(doc.querySelectorAll('#novel_honbun p, .p-novel__body p')).map(p => p.textContent.trim()).filter(Boolean);
-        } else if (url.includes('syosetu.org')) {
-          epTitle = doc.querySelector('span[style*="font-size:120%"], .ss')?.textContent.trim() || '';
-          paras = Array.from(doc.querySelectorAll('#honbun p')).map(p => p.textContent.trim()).filter(Boolean);
-        }
-
-        if (paras.length === 0) {
-          paras = Array.from(doc.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean);
-        }
+        const html = await fetchHtmlSmart(url);
+        const { paras, epTitle, novelTitle, nextUrl } = parseEpisodeHtml(html, url);
         if (novelTitle && !document.getElementById('input-novel-title').value.trim()) {
           document.getElementById('input-novel-title').value = novelTitle;
         }
         if (epTitle) {
           document.getElementById('input-episode-title').value = epTitle;
         }
+        state.draftForm.nextUrl = nextUrl || '';
         document.getElementById('input-source-text').value = paras.join('\n');
         updateSourceCount();
-        showToast(`${paras.length}개 문단을 불러왔습니다.`, 'success');
+        showToast(nextUrl ? `${paras.length}개 문단 불러옴 (다음 화 링크 자동 감지)` : `${paras.length}개 문단을 불러왔습니다.`, 'success');
       } catch (err) {
         showToast('APK 앱에서는 바로 불러오며, 웹 미리보기에서는 샘플 또는 직접 붙여넣기를 이용해 주세요.', 'warn');
       } finally {
@@ -2505,6 +3013,328 @@ ${paragraphs.join('\n').slice(0, 12000)}`;
         loadNovelIntoForm(tocTargetNovelId);
         switchTab('translate');
       }
+    });
+
+    // Settings toggles for Ruby & Auto Prefetch
+    document.getElementById('setting-preserve-ruby').addEventListener('change', (e) => {
+      state.preserveRuby = e.target.checked;
+      saveState();
+      showToast(state.preserveRuby ? '루비(후리가나) 보존 파싱을 켰습니다.' : '루비 보존 파싱을 껐습니다.', 'info');
+    });
+
+    document.getElementById('setting-auto-prefetch').addEventListener('change', (e) => {
+      state.autoPrefetch = e.target.checked;
+      saveState();
+      showToast(state.autoPrefetch ? '다음 화 백그라운드 미리 번역을 켰습니다.' : '미리 번역을 껐습니다.', 'info');
+    });
+
+    // Translate Mode Switch (Single vs Batch TOC)
+    function setTranslateMode(mode) {
+      const isBatch = mode === 'batch';
+      document.getElementById('panel-batch-toc').classList.toggle('hidden', !isBatch);
+      document.getElementById('panel-single-url').classList.toggle('hidden', isBatch);
+
+      const bSingle = document.getElementById('btn-mode-single');
+      const bBatch = document.getElementById('btn-mode-batch');
+      bSingle.className = `py-2 rounded-xl text-xs transition whitespace-nowrap ${
+        !isBatch ? 'font-bold bg-white dark:bg-darkelev text-emerald-600 dark:text-emerald-400 shadow-sm' : 'font-semibold text-slate-500 dark:text-slate-400'
+      }`;
+      bBatch.className = `py-2 rounded-xl text-xs transition whitespace-nowrap ${
+        isBatch ? 'font-bold bg-white dark:bg-darkelev text-emerald-600 dark:text-emerald-400 shadow-sm' : 'font-semibold text-slate-500 dark:text-slate-400'
+      }`;
+    }
+
+    document.getElementById('btn-mode-single').addEventListener('click', () => setTranslateMode('single'));
+    document.getElementById('btn-mode-batch').addEventListener('click', () => setTranslateMode('batch'));
+
+    function renderBatchEpisodeList() {
+      const novel = state.novels.find(n => n.id === batchState.novelId);
+      const resultWrap = document.getElementById('batch-toc-result');
+      if (!novel) {
+        resultWrap.classList.add('hidden');
+        return;
+      }
+      resultWrap.classList.remove('hidden');
+      document.getElementById('batch-novel-title').textContent = novel.title;
+      const doneCount = novel.episodes.filter(e => e.translatedParagraphs && e.translatedParagraphs.length > 0).length;
+      document.getElementById('batch-novel-meta').textContent = `총 ${novel.episodes.length}화 · 번역 완료 ${doneCount}화`;
+
+      const list = document.getElementById('batch-ep-list');
+      list.innerHTML = '';
+      [...novel.episodes].sort((a, b) => a.num - b.num).forEach(ep => {
+        const done = ep.translatedParagraphs && ep.translatedParagraphs.length > 0;
+        const checked = batchState.selectedNums.has(ep.num);
+        const row = document.createElement('label');
+        row.className = 'flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50 dark:bg-darkelev border border-slate-200/70 dark:border-slate-700/70 cursor-pointer';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" data-ep-num="${ep.num}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600 shrink-0" />
+            <span class="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(ep.title)}</span>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+            done ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+          }">${done ? '번역됨' : '미번역'}</span>
+        `;
+        row.querySelector('input').addEventListener('change', (ev) => {
+          if (ev.target.checked) batchState.selectedNums.add(ep.num);
+          else batchState.selectedNums.delete(ep.num);
+          updateBatchRunButton();
+        });
+        list.appendChild(row);
+      });
+      updateBatchRunButton();
+    }
+
+    function updateBatchRunButton() {
+      const n = batchState.selectedNums.size;
+      const btn = document.getElementById('btn-run-batch');
+      const lbl = document.getElementById('btn-run-batch-label');
+      btn.disabled = batchState.running || n === 0;
+      lbl.textContent = batchState.running ? '일괄 번역 진행 중...' : `선택한 ${n}화 일괄 번역 시작`;
+    }
+
+    document.getElementById('btn-fetch-toc').addEventListener('click', async () => {
+      const url = document.getElementById('input-toc-url').value.trim();
+      if (!url) {
+        showToast('작품 메인 URL을 입력해주세요.', 'warn');
+        return;
+      }
+      const btn = document.getElementById('btn-fetch-toc');
+      const lbl = document.getElementById('btn-fetch-toc-label');
+      btn.disabled = true;
+      lbl.textContent = '불러오는 중...';
+      try {
+        const html = await fetchHtmlSmart(url);
+        const { novelTitle, episodes } = parseWorkTocHtml(html, url);
+        if (episodes.length === 0) throw new Error('회차 목록을 찾지 못했습니다. 작품 메인 페이지 주소인지 확인해 주세요.');
+
+        const siteInfo = detectSite(url);
+        let novel = state.novels.find(n => n.title === novelTitle || (n.urlBase && n.urlBase === url));
+        if (!novel) {
+          novel = {
+            id: 'novel-' + Date.now(),
+            site: siteInfo.key,
+            siteLabel: siteInfo.label,
+            title: novelTitle,
+            urlBase: url,
+            styleNote: '',
+            glossary: [],
+            lastReadEpisodeNum: 1,
+            updatedAt: new Date().toISOString(),
+            episodes
+          };
+          state.novels.unshift(novel);
+        } else {
+          // Merge new episodes while keeping already translated ones
+          episodes.forEach(newEp => {
+            const ex = novel.episodes.find(e => e.num === newEp.num || (e.url && e.url === newEp.url));
+            if (!ex) novel.episodes.push(newEp);
+            else if (newEp.nextUrl && !ex.nextUrl) ex.nextUrl = newEp.nextUrl;
+          });
+          novel.episodes.sort((a, b) => a.num - b.num);
+        }
+        saveState();
+        batchState.novelId = novel.id;
+        batchState.selectedNums = new Set(novel.episodes.filter(e => !e.translatedParagraphs).slice(0, 5).map(e => e.num));
+        renderBatchEpisodeList();
+        showToast(`총 ${episodes.length}개 회차 목차를 불러왔습니다!`, 'success');
+      } catch (err) {
+        showToast(`목차 불러오기 실패: ${err.message}`, 'warn');
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = '목차 불러오기';
+      }
+    });
+
+    document.getElementById('btn-sample-toc').addEventListener('click', () => {
+      const pack = SAMPLE_PACKS.syosetu;
+      let novel = state.novels.find(n => n.id === pack.novelId);
+      if (!novel) {
+        novel = {
+          id: pack.novelId,
+          site: pack.site,
+          siteLabel: pack.siteLabel,
+          title: pack.title,
+          urlBase: pack.urlBase,
+          styleNote: pack.styleNote,
+          glossary: [...pack.glossary],
+          lastReadEpisodeNum: 1,
+          updatedAt: new Date().toISOString(),
+          episodes: structuredClone(pack.episodes)
+        };
+        state.novels.unshift(novel);
+        saveState();
+      }
+      document.getElementById('input-toc-url').value = novel.urlBase;
+      batchState.novelId = novel.id;
+      batchState.selectedNums = new Set(novel.episodes.filter(e => !e.translatedParagraphs).map(e => e.num));
+      renderBatchEpisodeList();
+      showToast('샘플 작품 목차를 불러왔습니다.', 'success');
+    });
+
+    document.getElementById('btn-batch-select-5').addEventListener('click', () => {
+      const novel = state.novels.find(n => n.id === batchState.novelId);
+      if (!novel) return;
+      batchState.selectedNums = new Set(
+        [...novel.episodes].sort((a, b) => a.num - b.num)
+          .filter(e => !e.translatedParagraphs || e.translatedParagraphs.length === 0)
+          .slice(0, 5)
+          .map(e => e.num)
+      );
+      renderBatchEpisodeList();
+    });
+
+    document.getElementById('btn-batch-clear').addEventListener('click', () => {
+      batchState.selectedNums.clear();
+      renderBatchEpisodeList();
+    });
+
+    document.getElementById('btn-stop-batch').addEventListener('click', () => {
+      batchState.stopRequested = true;
+      showToast('현재 회차 완료 후 일괄 번역을 중단합니다.', 'info');
+    });
+
+    document.getElementById('btn-run-batch').addEventListener('click', async () => {
+      const novel = state.novels.find(n => n.id === batchState.novelId);
+      if (!novel || batchState.selectedNums.size === 0 || batchState.running) return;
+
+      const queue = [...batchState.selectedNums].sort((a, b) => a - b);
+      batchState.running = true;
+      batchState.stopRequested = false;
+      updateBatchRunButton();
+
+      const progWrap = document.getElementById('batch-progress-wrap');
+      const progTxt = document.getElementById('batch-progress-text');
+      const progPct = document.getElementById('batch-progress-pct');
+      const progBar = document.getElementById('batch-progress-bar');
+      const stopBtn = document.getElementById('btn-stop-batch');
+      progWrap.classList.remove('hidden');
+      stopBtn.classList.remove('hidden');
+
+      let done = 0;
+      for (let i = 0; i < queue.length; i++) {
+        if (batchState.stopRequested) break;
+        const epNum = queue[i];
+        const ep = novel.episodes.find(e => e.num === epNum);
+        if (!ep) continue;
+
+        const pct = Math.round((i / queue.length) * 100);
+        progTxt.textContent = `[${i + 1}/${queue.length}] ${ep.title} 번역 중...`;
+        progPct.textContent = `${pct}%`;
+        progBar.style.width = `${pct}%`;
+
+        try {
+          let paras = ep.sourceParagraphs || [];
+          if (paras.length === 0 && ep.url) {
+            const html = await fetchHtmlSmart(ep.url);
+            const parsed = parseEpisodeHtml(html, ep.url);
+            paras = parsed.paras;
+            if (parsed.epTitle) ep.title = parsed.epTitle;
+            if (parsed.nextUrl) ep.nextUrl = parsed.nextUrl;
+            ep.sourceParagraphs = paras;
+          }
+          if (paras.length === 0) throw new Error('본문 없음');
+
+          ep.translatedParagraphs = await translateParagraphsWithAI(paras, novel.styleNote, novel.glossary);
+          novel.updatedAt = new Date().toISOString();
+          saveState();
+          batchState.selectedNums.delete(epNum);
+          done++;
+          renderBatchEpisodeList();
+        } catch (err) {
+          showToast(`${ep.title} 실패: ${err.message}`, 'error');
+        }
+
+        if (i < queue.length - 1 && !batchState.stopRequested) {
+          await new Promise(r => setTimeout(r, 900));
+        }
+      }
+
+      progTxt.textContent = batchState.stopRequested ? `중단됨 (${done}화 완료)` : `일괄 번역 완료 (${done}화)`;
+      progPct.textContent = '100%';
+      progBar.style.width = '100%';
+      batchState.running = false;
+      stopBtn.classList.add('hidden');
+      updateBatchRunButton();
+      if (done > 0) showToast(`총 ${done}화 번역이 서재에 저장되었습니다!`, 'success');
+    });
+
+    // Paragraph Quick Action Sheet Listeners
+    const modalPara = document.getElementById('modal-para-action');
+    const closeParaSheet = () => {
+      modalPara.classList.add('hidden');
+      activeParaContext = null;
+    };
+    document.getElementById('btn-close-para-action').addEventListener('click', closeParaSheet);
+    modalPara.addEventListener('click', (e) => {
+      if (e.target === modalPara) closeParaSheet();
+    });
+
+    document.getElementById('btn-para-save').addEventListener('click', () => {
+      if (!activeParaContext) return;
+      const novel = state.novels.find(n => n.id === activeParaContext.novelId);
+      const ep = novel?.episodes.find(e => e.num === activeParaContext.epNum);
+      if (!ep || !ep.translatedParagraphs) return;
+      ep.translatedParagraphs[activeParaContext.paraIdx] = document.getElementById('para-action-trans').value.trim();
+      saveState();
+      closeParaSheet();
+      renderReader();
+      showToast('문단 수정이 저장되었습니다.', 'success');
+    });
+
+    document.getElementById('btn-para-retranslate').addEventListener('click', async () => {
+      if (!activeParaContext) return;
+      const novel = state.novels.find(n => n.id === activeParaContext.novelId);
+      const ep = novel?.episodes.find(e => e.num === activeParaContext.epNum);
+      if (!novel || !ep) return;
+      const idx = activeParaContext.paraIdx;
+      const orig = (ep.sourceParagraphs && ep.sourceParagraphs[idx]) || '';
+      if (!orig) {
+        showToast('일본어 원문이 없어 재번역할 수 없습니다.', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-para-retranslate');
+      const lbl = document.getElementById('btn-para-retranslate-label');
+      btn.disabled = true;
+      lbl.textContent = '재번역 중...';
+      try {
+        const hint = document.getElementById('para-action-hint').value.trim();
+        const combinedNote = [novel.styleNote, hint ? `이번 문단 추가 요청: ${hint}` : ''].filter(Boolean).join('\n');
+        const res = await translateParagraphsWithAI([orig], combinedNote, novel.glossary);
+        if (res && res[0]) {
+          document.getElementById('para-action-trans').value = res[0];
+          showToast('재번역 완료! 마음에 들면 [수정 저장]을 누르세요.', 'success');
+        }
+      } catch (err) {
+        showToast(`재번역 실패: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = '이 문단만 AI 재번역';
+      }
+    });
+
+    document.getElementById('btn-para-add-glossary').addEventListener('click', () => {
+      if (!activeParaContext) return;
+      const novel = state.novels.find(n => n.id === activeParaContext.novelId);
+      if (!novel) return;
+      const s = document.getElementById('para-glossary-src').value.trim();
+      const t = document.getElementById('para-glossary-tgt').value.trim();
+      if (!s || !t) {
+        showToast('원어와 번역어를 모두 입력해주세요.', 'warn');
+        return;
+      }
+      novel.glossary = novel.glossary || [];
+      if (!novel.glossary.some(g => g.src === s)) {
+        novel.glossary.push({ src: s, tgt: t });
+        saveState();
+      }
+      // Also apply immediately to textarea if raw source term appeared
+      const ta = document.getElementById('para-action-trans');
+      if (ta.value.includes(s)) ta.value = ta.value.split(s).join(t);
+      document.getElementById('para-glossary-src').value = '';
+      document.getElementById('para-glossary-tgt').value = '';
+      showToast(`"${s} → ${t}" 고유명사 사전에 등록됨`, 'success');
     });
 
     // =========================================================
