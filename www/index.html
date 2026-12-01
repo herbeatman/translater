@@ -307,10 +307,16 @@
       <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-bold text-slate-900 dark:text-white">번역 노트 & 고유명사 사전</h2>
-          <button id="btn-toggle-prompt" type="button" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 whitespace-nowrap shrink-0">
-            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-            <span>프롬프트</span>
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-auto-extract-note" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap active:scale-95 transition">
+              <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
+              <span id="btn-auto-note-label">AI 자동 추출</span>
+            </button>
+            <button id="btn-toggle-prompt" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1 whitespace-nowrap">
+              <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+              <span>프롬프트</span>
+            </button>
+          </div>
         </div>
 
         <div>
@@ -1549,6 +1555,131 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       });
     }
 
+    function demoExtractNote(paragraphs, existingGlossary) {
+      const joined = paragraphs.join('\n');
+      const candidates = [
+        { src: 'レオン', tgt: '레온' },
+        { src: 'ミリア', tgt: '미리아' },
+        { src: '王都', tgt: '왕도' },
+        { src: '錬金術ギルド', tgt: '연금술 길드' },
+        { src: 'アレン', tgt: '알렌' },
+        { src: '黒炎', tgt: '흑염' },
+        { src: 'クロ', tgt: '쿠로' }
+      ];
+      const existingSrcs = new Set((existingGlossary || []).map(g => g.src));
+      const found = candidates.filter(c => joined.includes(c.src) && !existingSrcs.has(c.src));
+      return {
+        styleNote: '웹소설 특유의 자연스러운 호흡 유지. 주인공 내면 독백은 차분한 반말(평어체), 인물의 성격과 관계에 맞춰 대사 말투(반말/존댓말)를 일관되게 구분.',
+        glossary: found
+      };
+    }
+
+    async function autoExtractTranslationNote() {
+      const sourceText = document.getElementById('input-source-text').value;
+      const paragraphs = splitParagraphs(sourceText);
+      if (paragraphs.length === 0) {
+        showToast('먼저 URL에서 원문을 불러오거나 일본어 원문을 입력해주세요.', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-auto-extract-note');
+      const lbl = document.getElementById('btn-auto-note-label');
+      btn.disabled = true;
+      lbl.textContent = '분석 중...';
+
+      try {
+        const currentNote = document.getElementById('input-style-note').value.trim();
+        const existingGlossary = state.draftForm.glossary || [];
+        const apiKey = state.settings.apiKey.trim();
+        let extracted = null;
+
+        if (apiKey) {
+          const existingGlossaryText = existingGlossary.length > 0
+            ? existingGlossary.map(g => `${g.src}=${g.tgt}`).join('\n')
+            : '없음';
+
+          const prompt = `당신은 일본 웹소설 한국어 번역 전문가입니다.
+아래 일본어 소설 본문을 분석해 번역 일관성을 높이기 위한 [작품 문체·말투 지침]과 [고유명사 용어집]을 추출하세요.
+
+[기존 문체 지침]
+${currentNote || '없음'}
+
+[기존 용어집]
+${existingGlossaryText}
+
+[요구사항]
+1. 반드시 아래 JSON 형식으로만 응답하세요 (코드블록이나 부연 설명 없이 순수 JSON만 출력).
+2. styleNote: 기존 지침을 유지·보완하여, 주인공과 주요 등장인물의 1인칭/말투(반말·존댓말), 작품 분위기, 문체 유의사항을 2~4문장으로 간결하게 정리.
+3. glossary: 본문에 등장하는 인명, 지명, 마법·스킬명, 단체명, 특이 용어를 {"src": "일본어원문", "tgt": "한국어통용표기"} 배열로 추출. 기존 용어집에 이미 있는 항목은 제외하고 새로 추가할 항목만 포함.
+
+출력 JSON 형식:
+{"styleNote": "...", "glossary": [{"src": "...", "tgt": "..."}]}
+
+[일본어 본문]
+${paragraphs.join('\n').slice(0, 12000)}`;
+
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.3,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData?.error?.message || `API 오류 (${resp.status})`);
+          }
+
+          const data = await resp.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+          extracted = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+        } else {
+          await new Promise(r => setTimeout(r, 350));
+          extracted = demoExtractNote(paragraphs, existingGlossary);
+        }
+
+        if (extracted && typeof extracted.styleNote === 'string' && extracted.styleNote.trim()) {
+          document.getElementById('input-style-note').value = extracted.styleNote.trim();
+          state.draftForm.styleNote = extracted.styleNote.trim();
+        }
+
+        let addedCount = 0;
+        if (extracted && Array.isArray(extracted.glossary)) {
+          const existingSet = new Set((state.draftForm.glossary || []).map(g => g.src));
+          extracted.glossary.forEach(item => {
+            const s = String(item?.src || '').trim();
+            const t = String(item?.tgt || '').trim();
+            if (s && t && !existingSet.has(s)) {
+              state.draftForm.glossary.push({ src: s, tgt: t });
+              existingSet.add(s);
+              addedCount++;
+            }
+          });
+        }
+
+        renderGlossaryList();
+        showToast(
+          apiKey
+            ? `AI 번역 노트 정리 완료 (새 고유명사 ${addedCount}건 추가)`
+            : `데모 모드로 노트 추출 완료 (고유명사 ${addedCount}건 추가)`,
+          'success'
+        );
+      } catch (err) {
+        showToast(`자동 추출 실패: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'AI 자동 추출';
+      }
+    }
+
     async function runTranslation() {
       const url = document.getElementById('input-novel-url').value.trim();
       const title = document.getElementById('input-novel-title').value.trim() || '제목 없는 작품';
@@ -2094,6 +2225,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     });
 
     // Run Translation
+    document.getElementById('btn-auto-extract-note').addEventListener('click', autoExtractTranslationNote);
     document.getElementById('btn-run-translate').addEventListener('click', runTranslation);
 
     // Settings Tab Controls
