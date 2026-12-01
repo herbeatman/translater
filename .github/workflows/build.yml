@@ -23,6 +23,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Restore Fixed Debug Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: DEBUG_KEYSTORE_B64 시크릿이 설정되지 않았습니다."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+
       - name: Install dependencies & Add Android
         run: |
           npm install
