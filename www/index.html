@@ -2,413 +2,739 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
   <title>노벨브릿지 (NovelBridge) - AI 웹소설 번역기 & 리더</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            oled: '#000000',
+            darkbg: '#0B0E14',
+            darkcard: '#141923',
+            darkelev: '#1C2331'
+          }
+        }
+      }
+    };
+  </script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
-    body {
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
       font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-x: none;
+    }
+
+    .font-sans-kr {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, sans-serif;
     }
     .font-serif-kr {
       font-family: 'Noto Serif KR', Georgia, serif;
     }
-    .font-sans-kr {
-      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+    .font-batang-kr {
+      font-family: 'Gowun Batang', 'Noto Serif KR', serif;
     }
-    /* Custom scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+
+    .safe-top {
+      padding-top: var(--sat);
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
+    .safe-bottom {
+      padding-bottom: var(--sab);
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(156, 163, 175, 0.4);
-      border-radius: 9999px;
+
+    /* Hide scrollbar for horizontal chip strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Reader Themes (Ridibooks / Munpia / Apple Books inspired) */
     .reader-theme-light {
-      background-color: #ffffff;
-      color: #18181b;
+      --r-bg: #FFFFFF;
+      --r-surface: rgba(255, 255, 255, 0.94);
+      --r-text: #1A1D21;
+      --r-muted: #6B7280;
+      --r-border: rgba(15, 23, 42, 0.08);
+      --r-card: #F8FAFC;
     }
     .reader-theme-paper {
-      background-color: #f5f7f2;
-      color: #1f2937;
+      --r-bg: #F6F3EA;
+      --r-surface: rgba(246, 243, 234, 0.95);
+      --r-text: #25221C;
+      --r-muted: #766F63;
+      --r-border: rgba(60, 50, 35, 0.1);
+      --r-card: #EFEAE0;
+    }
+    .reader-theme-sepia {
+      --r-bg: #EDE2CE;
+      --r-surface: rgba(237, 226, 206, 0.95);
+      --r-text: #33271A;
+      --r-muted: #7A6752;
+      --r-border: rgba(75, 55, 30, 0.12);
+      --r-card: #E5D7BF;
     }
     .reader-theme-dark {
-      background-color: #121611;
-      color: #e5e7eb;
+      --r-bg: #161920;
+      --r-surface: rgba(22, 25, 32, 0.95);
+      --r-text: #DCE1E8;
+      --r-muted: #8B95A5;
+      --r-border: rgba(255, 255, 255, 0.08);
+      --r-card: #1F242E;
     }
-    .reader-theme-green {
-      background-color: #1b241d;
-      color: #d1fae5;
+    .reader-theme-oled {
+      --r-bg: #000000;
+      --r-surface: rgba(10, 10, 12, 0.96);
+      --r-text: #D1D5DB;
+      --r-muted: #71717A;
+      --r-border: rgba(255, 255, 255, 0.1);
+      --r-card: #111216;
+    }
+
+    #view-reader {
+      background-color: var(--r-bg);
+      color: var(--r-text);
+    }
+    .reader-chrome-bar {
+      background-color: var(--r-surface);
+      color: var(--r-text);
+      border-color: var(--r-border);
+    }
+    .reader-card-surface {
+      background-color: var(--r-card);
+      border-color: var(--r-border);
+      color: var(--r-text);
+    }
+    .reader-muted {
+      color: var(--r-muted);
+    }
+
+    /* Smooth bottom sheet animation */
+    .sheet-backdrop {
+      transition: opacity 0.2s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Book spine shine */
+    .book-cover {
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.22), inset -1px 0 0 rgba(0, 0, 0, 0.15);
+    }
+    .book-cover::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 45%, rgba(0,0,0,0.14) 100%);
+      pointer-events: none;
+    }
+
+    /* Range input polish */
+    input[type="range"] {
+      accent-color: #10b981;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<body class="bg-[#F5F7FA] dark:bg-darkbg text-slate-900 dark:text-slate-100 min-h-[100dvh] flex flex-col transition-colors duration-200">
 
-  <!-- Toast Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+  <!-- Toast Container (Centered top, safe-area aware, never overflows 360px) -->
+  <div id="toast-container" class="fixed left-1/2 -translate-x-1/2 top-4 safe-top z-[70] flex flex-col items-center gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
 
-  <!-- Top Navigation Bar (Hidden in immersive reader mode on scroll if desired, kept clean) -->
-  <header id="main-header" class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 cursor-pointer" id="nav-brand">
-        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+  <!-- ========================================================= -->
+  <!-- TOP APP BAR (Shown on Library, Translate, Settings only)  -->
+  <!-- ========================================================= -->
+  <header id="app-header" class="sticky top-0 z-30 safe-top bg-white/90 dark:bg-darkbg/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
+    <div class="w-full max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-brand-icon" class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="book-open" class="w-4 h-4"></i>
         </div>
-        <div>
-          <span class="font-bold text-slate-900 tracking-tight text-base">NovelBridge</span>
-          <span class="hidden sm:inline-block text-xs text-slate-500 ml-1.5">AI 웹소설 번역 리더</span>
-        </div>
+        <h1 id="header-title" class="text-[17px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap truncate">내 서재</h1>
       </div>
 
-      <nav class="flex items-center gap-1 sm:gap-2">
-        <button id="tab-btn-library" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 bg-emerald-50 text-emerald-700">
-          <i data-lucide="library" class="w-4 h-4"></i>
-          <span>내 서재</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Quick Dark Mode Toggle -->
+        <button id="btn-quick-theme" type="button" class="w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition shrink-0" aria-label="다크 모드 전환" title="다크 모드 전환">
+          <i data-lucide="moon" id="icon-theme-moon" class="w-[19px] h-[19px]"></i>
+          <i data-lucide="sun" id="icon-theme-sun" class="w-[19px] h-[19px] hidden text-amber-400"></i>
         </button>
-        <button id="tab-btn-translate" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
-          <i data-lucide="sparkles" class="w-4 h-4"></i>
-          <span>URL 번역</span>
-        </button>
-        <button id="tab-btn-reader" class="nav-tab px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-slate-600 hover:bg-slate-100">
-          <i data-lucide="book-open-text" class="w-4 h-4"></i>
-          <span>뷰어</span>
-        </button>
-      </nav>
 
-      <div class="flex items-center gap-2">
-        <button id="btn-open-settings" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
-          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <span id="api-status-text" class="hidden sm:inline">데모 모드</span>
-          <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
+        <!-- Compact API Status Pill (taps to Settings) -->
+        <button id="btn-header-api" type="button" class="h-8 px-2.5 rounded-full bg-slate-100 dark:bg-darkelev border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 active:scale-95 transition">
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="api-status-text">데모</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
+  <!-- ========================================================= -->
+  <!-- MAIN CONTENT                                              -->
+  <!-- ========================================================= -->
   <main class="flex-1 w-full">
 
-    <!-- VIEW 1: LIBRARY (내 서재) -->
-    <section id="view-library" class="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-xl font-bold text-slate-900">내 서재</h1>
-          <p class="text-sm text-slate-500 mt-0.5">번역해 저장한 웹소설과 회차 목록이 브라우저에 자동 저장됩니다.</p>
+    <!-- ======================================================= -->
+    <!-- VIEW 1: LIBRARY (내 서재)                               -->
+    <!-- ======================================================= -->
+    <section id="view-library" class="w-full max-w-2xl mx-auto px-4 pt-4 pb-28 space-y-5">
+
+      <!-- Continue Reading Hero Card -->
+      <div id="continue-reading-wrap"></div>
+
+      <!-- Filter Chips + View Mode Switch -->
+      <div class="flex items-center justify-between gap-2">
+        <div id="library-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1">
+          <button type="button" data-filter="all" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition">전체</button>
+          <button type="button" data-filter="kakuyomu" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition">카쿠요무</button>
+          <button type="button" data-filter="syosetu" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition">나로우</button>
+          <button type="button" data-filter="hameln" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition">하멜른</button>
+          <button type="button" data-filter="nocturne" class="filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition">녹턴</button>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-goto-translate" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>새 소설 URL 번역하기</span>
-          </button>
-        </div>
+
+        <button id="btn-toggle-layout" type="button" class="w-9 h-9 rounded-xl bg-white dark:bg-darkcard border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 active:scale-95 transition" title="보기 방식 전환" aria-label="보기 방식 전환">
+          <i data-lucide="layout-grid" id="icon-layout-grid" class="w-4 h-4"></i>
+          <i data-lucide="list" id="icon-layout-list" class="w-4 h-4 hidden"></i>
+        </button>
       </div>
 
-      <!-- Site Filter Chips -->
-      <div class="flex flex-wrap items-center gap-2" id="library-filters">
-        <button data-filter="all" class="filter-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-white">전체</button>
-        <button data-filter="kakuyomu" class="filter-chip px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">카쿠요무</button>
-        <button data-filter="syosetu" class="filter-chip px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">소설가가 되자</button>
-        <button data-filter="hameln" class="filter-chip px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">하멜른</button>
-        <button data-filter="nocturne" class="filter-chip px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100">녹턴 노벨즈</button>
+      <!-- Library Count Header -->
+      <div class="flex items-center justify-between">
+        <span id="library-count-label" class="text-xs font-medium text-slate-500 dark:text-slate-400">총 0작품</span>
+        <button id="btn-goto-translate" type="button" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 active:opacity-70 whitespace-nowrap">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>새 작품 번역</span>
+        </button>
       </div>
 
-      <!-- Novel Cards Grid -->
-      <div id="library-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <!-- Novel Cards Container -->
+      <div id="library-grid" class="space-y-3"></div>
     </section>
 
-    <!-- VIEW 2: TRANSLATE & IMPORT (URL 번역 및 노트 설정) -->
-    <section id="view-translate" class="hidden max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h2 class="text-lg font-bold text-slate-900">소설 URL 불러오기 & 원문 입력</h2>
-            <p class="text-xs text-slate-500 mt-1">지원 사이트: 카쿠요무(kakuyomu.jp), 소설가가 되자(ncode.syosetu.com), 하멜른(syosetu.org), 녹턴 노벨즈(novel18.syosetu.com)</p>
+    <!-- ======================================================= -->
+    <!-- VIEW 2: TRANSLATE & IMPORT (URL 번역)                   -->
+    <!-- ======================================================= -->
+    <section id="view-translate" class="hidden w-full max-w-2xl mx-auto px-4 pt-4 pb-28 space-y-4">
+
+      <!-- URL Fetch Card -->
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">소설 회차 URL 불러오기</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">카쿠요무 · 나로우 · 하멜른 · 녹턴 지원</p>
           </div>
-          <span id="detected-site-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 shrink-0"></span>
+          <span id="detected-site-badge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0"></span>
         </div>
 
-        <!-- URL Input -->
         <div class="space-y-2">
-          <label for="input-novel-url" class="block text-xs font-semibold text-slate-700">회차 URL</label>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="input-novel-url" type="url" placeholder="예: https://kakuyomu.jp/works/1681733065/episodes/1681733066" class="flex-1 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <button id="btn-fetch-url" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition flex items-center justify-center gap-1.5 shrink-0">
-              <i data-lucide="download-cloud" class="w-4 h-4"></i>
-              <span>URL 가져오기</span>
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            ※ 순수 브라우저 앱에서는 대상 사이트의 보안 정책(CORS)으로 인해 직접 HTML을 긁어올 수 없는 경우가 많습니다. 설정에서 개인 CORS 프록시 주소를 지정하거나, 아래 <strong>샘플 회차 불러오기</strong> 또는 <strong>원문 직접 붙여넣기</strong>로 바로 테스트할 수 있습니다.
-          </p>
+          <input id="input-novel-url" type="url" placeholder="https://kakuyomu.jp/works/..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btn-fetch-url" type="button" class="w-full py-2.5 px-4 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2 active:scale-[0.99]">
+            <i data-lucide="download-cloud" class="w-4 h-4"></i>
+            <span id="btn-fetch-label">URL에서 원문 가져오기</span>
+          </button>
         </div>
 
-        <!-- Quick Sample Loaders -->
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <span class="text-xs font-medium text-slate-500">빠른 샘플 테스트:</span>
-          <button id="btn-sample-kakuyomu" class="px-2.5 py-1 text-xs rounded-lg bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">카쿠요무 샘플 (2화)</button>
-          <button id="btn-sample-syosetu" class="px-2.5 py-1 text-xs rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">소설가가 되자 샘플 (2화)</button>
-          <button id="btn-sample-hameln" class="px-2.5 py-1 text-xs rounded-lg bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition">하멜른 샘플</button>
-        </div>
-
-        <!-- Metadata Fields -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-          <div>
-            <label for="input-novel-title" class="block text-xs font-semibold text-slate-700 mb-1">작품 제목</label>
-            <input id="input-novel-title" type="text" placeholder="작품 제목 (예: 이세계 마도학원)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          </div>
-          <div>
-            <label for="input-episode-num" class="block text-xs font-semibold text-slate-700 mb-1">회차 번호</label>
-            <input id="input-episode-num" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          </div>
-          <div>
-            <label for="input-episode-title" class="block text-xs font-semibold text-slate-700 mb-1">회차 소제목</label>
-            <input id="input-episode-title" type="text" placeholder="예: 제1화 새로운 시작" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <!-- Quick Samples -->
+        <div class="pt-1 border-t border-slate-100 dark:border-slate-800">
+          <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-2">빠른 샘플 테스트</span>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button id="btn-sample-kakuyomu" type="button" class="py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 whitespace-nowrap truncate active:scale-95 transition">카쿠요무 2화</button>
+            <button id="btn-sample-syosetu" type="button" class="py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 whitespace-nowrap truncate active:scale-95 transition">나로우 1화</button>
+            <button id="btn-sample-hameln" type="button" class="py-1.5 px-2 text-[11px] font-semibold rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 whitespace-nowrap truncate active:scale-95 transition">하멜른 1화</button>
           </div>
         </div>
+      </div>
 
-        <!-- Source Textarea -->
+      <!-- Episode Metadata & Source Text Card -->
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label for="input-novel-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">작품 제목</label>
+            <input id="input-novel-title" type="text" placeholder="작품 제목 입력" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="col-span-1">
+              <label for="input-episode-num" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">회차</label>
+              <input id="input-episode-num" type="number" min="1" value="1" class="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="col-span-2">
+              <label for="input-episode-title" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">회차 소제목</label>
+              <input id="input-episode-title" type="text" placeholder="제1화 새로운 시작" class="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+        </div>
+
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label for="input-source-text" class="block text-xs font-semibold text-slate-700">일본어 원문 (문단별 줄바꿈 유지)</label>
-            <span id="source-char-count" class="text-xs text-slate-400">0자 · 0문단</span>
+            <label for="input-source-text" class="text-xs font-semibold text-slate-700 dark:text-slate-300">일본어 원문</label>
+            <div class="flex items-center gap-2">
+              <span id="source-char-count" class="text-[11px] text-slate-400">0자 · 0문단</span>
+              <button id="btn-clear-source" type="button" class="text-[11px] text-slate-400 hover:text-rose-500 transition">지우기</button>
+            </div>
           </div>
-          <textarea id="input-source-text" rows="7" placeholder="일본어 원문을 붙여넣거나 위 샘플 버튼을 눌러보세요." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 font-sans leading-relaxed"></textarea>
+          <textarea id="input-source-text" rows="6" placeholder="URL에서 불러오거나 일본어 원문을 직접 붙여넣으세요." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed"></textarea>
         </div>
       </div>
 
       <!-- Translation Notes & Glossary Card -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">번역 지침 노트 & 인물/고유명사 사전</h2>
-            <p class="text-xs text-slate-500 mt-0.5">입력한 지침과 고유명사는 시스템 프롬프트의 <code class="bg-slate-100 px-1 rounded">{{note}}</code> 위치에 자동 삽입됩니다.</p>
-          </div>
-          <button id="btn-toggle-prompt" class="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-1">
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white">번역 노트 & 고유명사 사전</h2>
+          <button id="btn-toggle-prompt" type="button" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 whitespace-nowrap shrink-0">
             <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-            <span>시스템 프롬프트 보기</span>
+            <span>프롬프트</span>
           </button>
         </div>
 
-        <!-- Guidelines Note -->
         <div>
-          <label for="input-style-note" class="block text-xs font-semibold text-slate-700 mb-1">작품 번역 지침 (말투, 문체, 주의사항)</label>
-          <textarea id="input-style-note" rows="2" placeholder="예: 주인공은 1인칭 '나(오레)'를 사용하며 거친 반말투. 마법 주문은 한국 한자음 대신 원어 발음 유지." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <label for="input-style-note" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">작품 문체 · 말투 지침</label>
+          <textarea id="input-style-note" rows="2" placeholder="예: 주인공은 차분한 반말투, 아가씨는 정중한 존댓말 유지" class="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
         </div>
 
-        <!-- Glossary / Replacement Rules -->
         <div class="space-y-2">
-          <label class="block text-xs font-semibold text-slate-700">고유명사 / 치환 노트 (원어 → 한국어 표기)</label>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input id="input-glossary-src" type="text" placeholder="원어 (예: レオン)" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <input id="input-glossary-tgt" type="text" placeholder="번역어 (예: 레온)" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <button id="btn-add-glossary" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium rounded-xl transition shrink-0">추가</button>
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">고유명사 치환</label>
+            <button id="btn-toggle-bulk-glossary" type="button" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline">일괄 붙여넣기</button>
           </div>
-          <div id="glossary-list" class="flex flex-wrap gap-2 pt-1"></div>
+
+          <div class="grid grid-cols-11 gap-1.5">
+            <input id="input-glossary-src" type="text" placeholder="원어" class="col-span-4 px-2.5 py-2 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="input-glossary-tgt" type="text" placeholder="번역어" class="col-span-4 px-2.5 py-2 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button id="btn-add-glossary" type="button" class="col-span-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-xl transition whitespace-nowrap">추가</button>
+          </div>
+
+          <!-- Bulk Glossary Paste Panel -->
+          <div id="bulk-glossary-panel" class="hidden space-y-2 pt-1">
+            <textarea id="input-bulk-glossary" rows="3" placeholder="원문=번역어 형식으로 한 줄에 하나씩 입력&#10;例) レオン=레온&#10;ミリア=미리아" class="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            <button id="btn-apply-bulk-glossary" type="button" class="w-full py-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold rounded-xl">목록에 일괄 추가</button>
+          </div>
+
+          <div id="glossary-list" class="flex flex-wrap gap-1.5 pt-0.5"></div>
         </div>
 
         <!-- Collapsible System Prompt -->
-        <div id="system-prompt-panel" class="hidden pt-3 border-t border-slate-100 space-y-2">
+        <div id="system-prompt-panel" class="hidden pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
           <div class="flex items-center justify-between">
-            <label for="input-system-prompt" class="text-xs font-semibold text-slate-700">콜로모 스타일 시스템 프롬프트 (1:1 ID 매칭)</label>
-            <button id="btn-reset-prompt" class="text-xs text-slate-500 hover:text-slate-800 underline">기본값 복원</button>
+            <label for="input-system-prompt" class="text-xs font-semibold text-slate-700 dark:text-slate-300">시스템 프롬프트 (1:1 ID 매칭)</label>
+            <button id="btn-reset-prompt" type="button" class="text-[11px] text-slate-500 dark:text-slate-400 underline">기본값 복원</button>
           </div>
-          <textarea id="input-system-prompt" rows="7" class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed"></textarea>
+          <textarea id="input-system-prompt" rows="6" class="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-darkelev text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 leading-relaxed"></textarea>
         </div>
 
         <!-- Translate Action -->
-        <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div class="text-xs text-slate-500" id="translate-mode-hint">
-            API 키 미입력 시 <strong class="text-amber-600">데모 번역 모드</strong>로 동작합니다.
+        <div class="pt-2 space-y-2">
+          <div class="text-xs text-slate-500 dark:text-slate-400" id="translate-mode-hint">
+            API 키 미입력 시 <strong class="text-amber-500">데모 번역 모드</strong>로 동작합니다.
           </div>
-          <button id="btn-run-translate" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <button id="btn-run-translate" type="button" class="w-full py-3.5 px-5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-2xl shadow-sm transition flex items-center justify-center gap-2 active:scale-[0.99]">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span id="btn-translate-label">AI 번역 실행 & 서재에 저장</span>
+            <span id="btn-translate-label">AI 번역 실행 &amp; 서재에 저장</span>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- VIEW 3: WEB NOVEL READER (웹소설 뷰어) -->
-    <section id="view-reader" class="hidden min-h-[calc(100vh-3.5rem)] flex flex-col transition-colors duration-200 reader-theme-paper">
-      <!-- Reader Toolbar -->
-      <div class="sticky top-14 z-20 border-b border-black/10 backdrop-blur bg-inherit/90">
-        <div class="max-w-3xl mx-auto px-4 h-12 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <button id="btn-reader-back" class="p-1.5 rounded-lg hover:bg-black/5 transition shrink-0" title="서재로 돌아가기">
-              <i data-lucide="arrow-left" class="w-4 h-4"></i>
-            </button>
-            <div class="min-w-0">
-              <div id="reader-novel-title" class="text-xs opacity-70 truncate">작품명</div>
-              <div id="reader-ep-title" class="text-sm font-bold truncate">회차 제목</div>
+    <!-- ======================================================= -->
+    <!-- VIEW 3: SETTINGS (설정 — 네이티브 앱 스타일 탭)          -->
+    <!-- ======================================================= -->
+    <section id="view-settings" class="hidden w-full max-w-2xl mx-auto px-4 pt-4 pb-28 space-y-4">
+
+      <!-- Appearance / Dark Mode Card -->
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">화면 테마</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">갤럭시 S23 OLED 화면에 맞춘 다크 모드를 지원합니다.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-darkelev rounded-xl">
+          <button type="button" data-app-theme="light" class="app-theme-btn py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="sun" class="w-3.5 h-3.5"></i>
+            <span>라이트</span>
+          </button>
+          <button type="button" data-app-theme="dark" class="app-theme-btn py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span>다크</span>
+          </button>
+          <button type="button" data-app-theme="system" class="app-theme-btn py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span>시스템</span>
+          </button>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">뷰어 배경도 다크 모드에 자동 연동</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">다크 모드일 때 뷰어가 OLED 블랙/다크로 자동 전환됩니다.</div>
+          </div>
+          <input id="setting-sync-reader-dark" type="checkbox" class="w-5 h-5 rounded accent-emerald-600 shrink-0" />
+        </label>
+      </div>
+
+      <!-- Gemini API Settings Card -->
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Google AI Studio API</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">API 키는 기기 내부 저장소에만 보관됩니다.</p>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="setting-api-key" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">API 키</label>
+            <div class="flex gap-2">
+              <input id="setting-api-key" type="password" placeholder="AIzaSy..." class="min-w-0 flex-1 px-3 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="btn-toggle-key-vis" type="button" class="px-3 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-darkelev rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">표시</button>
             </div>
           </div>
 
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="setting-model" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Gemini 모델</label>
+              <select id="setting-model" class="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </div>
+            <div>
+              <label for="setting-temp" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">온도: <span id="setting-temp-val">0.7</span></label>
+              <input id="setting-temp" type="range" min="0" max="1.5" step="0.1" value="0.7" class="w-full mt-2.5" />
+            </div>
+          </div>
+
+          <div>
+            <label for="setting-proxy" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">CORS 프록시 URL (웹 브라우저용 · 선택)</label>
+            <input id="setting-proxy" type="url" placeholder="https://your-worker.workers.dev/?url=" class="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-darkelev text-slate-900 dark:text-slate-100 placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">안드로이드 APK 앱에서는 비워 두어도 URL을 바로 불러옵니다.</p>
+          </div>
+
+          <button id="btn-save-settings" type="button" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl transition active:scale-[0.99]">API 설정 저장</button>
+        </div>
+      </div>
+
+      <!-- Data Backup & Reset Card -->
+      <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm space-y-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">서재 데이터 관리</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">번역된 회차와 용어집을 파일로 백업할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-data" type="button" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-darkelev text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 active:scale-95 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>JSON 백업</span>
+          </button>
+          <label class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-darkelev text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>백업 복원</span>
+            <input id="input-import-data" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+
+        <button id="btn-reset-all-data" type="button" class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition">
+          서재 데이터 전체 초기화
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- VIEW 4: IMMERSIVE WEB NOVEL READER (전체 화면 뷰어)     -->
+    <!-- ======================================================= -->
+    <section id="view-reader" class="hidden min-h-[100dvh] w-full flex flex-col transition-colors duration-200 reader-theme-paper relative">
+
+      <!-- Subtle Top Reading Progress Line -->
+      <div class="fixed top-0 inset-x-0 h-[2.5px] z-50 bg-transparent pointer-events-none">
+        <div id="reader-progress-line" class="h-full bg-emerald-500 transition-[width] duration-150" style="width: 0%"></div>
+      </div>
+
+      <!-- Floating Top Reader Bar (Toggles on center tap) -->
+      <div id="reader-top-bar" class="reader-chrome-bar fixed top-0 inset-x-0 z-40 safe-top border-b backdrop-blur-md transition-transform duration-200">
+        <div class="w-full max-w-2xl mx-auto px-2 h-14 flex items-center justify-between gap-1">
+          <button id="btn-reader-back" type="button" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition shrink-0" aria-label="서재로 돌아가기">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+
+          <div class="min-w-0 flex-1 px-1">
+            <div id="reader-novel-title" class="text-[11px] reader-muted truncate leading-tight">작품명</div>
+            <div id="reader-ep-title" class="text-sm font-bold truncate leading-snug">회차 제목</div>
+          </div>
+
           <div class="flex items-center gap-1 shrink-0">
-            <button id="btn-toggle-original" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-current/20 hover:bg-black/5 transition" title="원문 대조 보기">
-              원문: <span id="original-mode-label">숨김</span>
+            <button id="btn-toggle-original" type="button" class="h-8 px-2.5 rounded-full text-[11px] font-semibold border border-current/20 hover:bg-black/5 dark:hover:bg-white/10 whitespace-nowrap shrink-0 transition">
+              원문 <span id="original-mode-label">꺼짐</span>
             </button>
-            <button id="btn-reader-notes" class="p-1.5 rounded-lg hover:bg-black/5 transition" title="작품 노트 편집">
-              <i data-lucide="notebook-pen" class="w-4 h-4"></i>
-            </button>
-            <button id="btn-reader-appearance" class="px-2.5 py-1 rounded-lg hover:bg-black/5 text-xs font-bold border border-current/20 transition" title="뷰어 스타일 설정">
-              Aa
+            <button id="btn-reader-notes" type="button" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0" title="번역 노트 편집" aria-label="번역 노트 편집">
+              <i data-lucide="notebook-pen" class="w-[18px] h-[18px]"></i>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Reader Body -->
-      <article id="reader-content-area" class="flex-1 max-w-2xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12">
-        <div id="reader-paragraphs" class="space-y-4"></div>
+      <!-- Reader Content Body (Tap center to toggle bars) -->
+      <article id="reader-content-area" class="flex-1 w-full max-w-2xl mx-auto pt-20 pb-28 cursor-pointer select-text" style="padding-left: 22px; padding-right: 22px;">
+        <!-- Editorial Chapter Header -->
+        <header id="reader-chapter-header" class="pb-6 mb-7 border-b" style="border-color: var(--r-border);">
+          <div id="reader-header-novel" class="text-xs font-medium reader-muted mb-1.5">작품명</div>
+          <h2 id="reader-header-episode" class="text-xl font-bold leading-snug tracking-tight">회차 제목</h2>
+        </header>
+
+        <!-- Paragraphs -->
+        <div id="reader-paragraphs" class="flex flex-col" style="gap: 18px;"></div>
+
+        <!-- Inline End-of-Chapter Navigation Card -->
+        <div id="reader-end-card" class="reader-card-surface mt-14 p-4 rounded-2xl border space-y-3" onclick="event.stopPropagation()">
+          <div class="flex items-center justify-between text-xs reader-muted">
+            <span>이 회차를 모두 읽었습니다</span>
+            <span id="reader-ep-counter">1 / 1화</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-end-prev" type="button" class="py-3 px-3 rounded-xl border border-current/20 text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-30 transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              <span>이전 화</span>
+            </button>
+            <button id="btn-end-next" type="button" class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 transition">
+              <span id="btn-end-next-label">다음 화</span>
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
       </article>
 
-      <!-- Reader Bottom Episode Navigation -->
-      <footer class="border-t border-black/10 bg-inherit">
-        <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-          <button id="btn-prev-episode" class="flex-1 py-2.5 px-4 rounded-xl border border-current/20 hover:bg-black/5 disabled:opacity-30 disabled:pointer-events-none text-sm font-medium transition flex items-center justify-center gap-1.5">
-            <i data-lucide="chevron-left" class="w-4 h-4"></i>
-            <span>이전 화</span>
-          </button>
+      <!-- Floating Bottom Reader Dock (Toggles on center tap) -->
+      <div id="reader-bottom-bar" class="reader-chrome-bar fixed bottom-0 inset-x-0 z-40 safe-bottom border-t backdrop-blur-md transition-transform duration-200">
+        <div class="w-full max-w-2xl mx-auto px-3 pt-2 pb-2 space-y-1.5">
+          <!-- Progress info row -->
+          <div class="flex items-center justify-between px-1 text-[11px] reader-muted">
+            <span id="reader-progress-ep" class="truncate max-w-[70%]">1화</span>
+            <span id="reader-progress-pct" class="font-semibold tabular-nums">0%</span>
+          </div>
 
-          <button id="btn-open-toc" class="py-2.5 px-4 rounded-xl border border-current/20 hover:bg-black/5 text-sm font-medium transition flex items-center justify-center gap-1.5">
-            <i data-lucide="list" class="w-4 h-4"></i>
-            <span>목차</span>
-          </button>
+          <!-- 4-column Native Reader Action Dock -->
+          <div class="grid grid-cols-4 gap-1">
+            <button id="btn-prev-episode" type="button" class="py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 transition">
+              <i data-lucide="chevron-left" class="w-5 h-5"></i>
+              <span class="text-[10px] font-medium whitespace-nowrap">이전 화</span>
+            </button>
 
-          <button id="btn-next-episode" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-30 disabled:pointer-events-none text-sm font-medium transition flex items-center justify-center gap-1.5">
-            <span id="btn-next-label">다음 화</span>
-            <i data-lucide="chevron-right" class="w-4 h-4"></i>
-          </button>
+            <button id="btn-open-toc" type="button" class="py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 hover:bg-black/5 dark:hover:bg-white/10 transition">
+              <i data-lucide="list" class="w-5 h-5"></i>
+              <span class="text-[10px] font-medium whitespace-nowrap">목차</span>
+            </button>
+
+            <button id="btn-reader-appearance" type="button" class="py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 hover:bg-black/5 dark:hover:bg-white/10 transition">
+              <span class="text-[15px] font-bold leading-5">Aa</span>
+              <span class="text-[10px] font-medium whitespace-nowrap">보기 설정</span>
+            </button>
+
+            <button id="btn-next-episode" type="button" class="py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition">
+              <i data-lucide="chevron-right" class="w-5 h-5"></i>
+              <span id="btn-next-label" class="text-[10px] font-bold whitespace-nowrap">다음 화</span>
+            </button>
+          </div>
         </div>
-      </footer>
+      </div>
     </section>
 
   </main>
 
-  <!-- MODAL: SETTINGS (API Key & Model) -->
-  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">Google AI Studio API 설정</h3>
-        <button id="btn-close-settings" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
+  <!-- ========================================================= -->
+  <!-- BOTTOM NAVIGATION BAR (Mobile App Tab Bar)                -->
+  <!-- ========================================================= -->
+  <nav id="bottom-nav" class="fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-darkbg/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 transition-colors">
+    <div class="w-full max-w-2xl mx-auto grid grid-cols-3 h-15">
+      <button id="tab-btn-library" type="button" class="nav-tab py-2 flex flex-col items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400 transition whitespace-nowrap">
+        <i data-lucide="library" class="w-5 h-5"></i>
+        <span class="text-[11px] font-semibold leading-none">내 서재</span>
+      </button>
 
-      <div class="space-y-3">
-        <div>
-          <label for="setting-api-key" class="block text-xs font-semibold text-slate-700 mb-1">Google AI Studio API 키</label>
-          <div class="flex gap-2">
-            <input id="setting-api-key" type="password" placeholder="AIzaSy..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <button id="btn-toggle-key-vis" class="px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-600 hover:bg-slate-50">표시</button>
-          </div>
-          <p class="text-[11px] text-slate-500 mt-1">키는 현재 브라우저의 localStorage에만 저장되며 외부 서버로 전송되지 않습니다.</p>
-        </div>
+      <button id="tab-btn-translate" type="button" class="nav-tab py-2 flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 transition whitespace-nowrap">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+        <span class="text-[11px] font-medium leading-none">URL 번역</span>
+      </button>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="setting-model" class="block text-xs font-semibold text-slate-700 mb-1">Gemini 모델</label>
-            <select id="setting-model" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-            </select>
-          </div>
-          <div>
-            <label for="setting-temp" class="block text-xs font-semibold text-slate-700 mb-1">온도 (Temperature): <span id="setting-temp-val">0.7</span></label>
-            <input id="setting-temp" type="range" min="0" max="1.5" step="0.1" value="0.7" class="w-full mt-2 accent-emerald-600" />
-          </div>
+      <button id="tab-btn-settings" type="button" class="nav-tab py-2 flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-slate-500 transition whitespace-nowrap">
+        <div class="relative">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span id="nav-settings-dot" class="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-white dark:ring-darkbg"></span>
         </div>
-
-        <div>
-          <label for="setting-proxy" class="block text-xs font-semibold text-slate-700 mb-1">CORS 프록시 URL (선택 사항)</label>
-          <input id="setting-proxy" type="url" placeholder="예: https://your-worker.workers.dev/?url=" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p class="text-[11px] text-slate-500 mt-1">개인 Cloudflare Worker 등의 프록시 주소를 넣으면 URL 직접 크롤링 시 우선 사용합니다.</p>
-        </div>
-      </div>
-
-      <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-        <button id="btn-reset-all-data" class="px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition">서재 초기화</button>
-        <div class="flex gap-2">
-          <button id="btn-cancel-settings" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">취소</button>
-          <button id="btn-save-settings" class="px-4 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition">저장</button>
-        </div>
-      </div>
+        <span class="text-[11px] font-medium leading-none">설정</span>
+      </button>
     </div>
-  </div>
+  </nav>
 
-  <!-- MODAL: READER APPEARANCE (뷰어 스타일 설정) -->
-  <div id="modal-appearance" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white text-slate-900 rounded-t-2xl sm:rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+  <!-- ========================================================= -->
+  <!-- BOTTOM SHEET: READER APPEARANCE (보기 설정 Aa)            -->
+  <!-- ========================================================= -->
+  <div id="modal-appearance" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel bg-white dark:bg-darkcard text-slate-900 dark:text-slate-100 rounded-t-3xl w-full max-w-2xl p-5 safe-bottom shadow-2xl space-y-5 max-h-[85dvh] overflow-y-auto">
+      <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1"></div>
+
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold">뷰어 보기 설정</h3>
-        <button id="btn-close-appearance" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+        <button id="btn-close-appearance" type="button" class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-darkelev text-slate-500 dark:text-slate-300">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <div class="space-y-4">
-        <!-- Theme -->
-        <div>
-          <span class="block text-xs font-semibold text-slate-600 mb-2">배경 테마</span>
-          <div class="grid grid-cols-4 gap-2">
-            <button data-theme="light" class="theme-btn py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-medium">화이트</button>
-            <button data-theme="paper" class="theme-btn py-2 rounded-xl border border-emerald-500 bg-[#f5f7f2] text-slate-900 text-xs font-medium">미색</button>
-            <button data-theme="dark" class="theme-btn py-2 rounded-xl border border-slate-700 bg-[#121611] text-white text-xs font-medium">다크</button>
-            <button data-theme="green" class="theme-btn py-2 rounded-xl border border-emerald-900 bg-[#1b241d] text-emerald-100 text-xs font-medium">그린</button>
-          </div>
+      <!-- Background Theme Swatches (5 themes incl. OLED Black) -->
+      <div class="space-y-2">
+        <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400">배경 테마</span>
+        <div class="grid grid-cols-5 gap-2">
+          <button type="button" data-theme="light" class="theme-btn py-2.5 rounded-xl border-2 bg-white text-slate-900 text-[11px] font-semibold">화이트</button>
+          <button type="button" data-theme="paper" class="theme-btn py-2.5 rounded-xl border-2 bg-[#F6F3EA] text-[#25221C] text-[11px] font-semibold">미색</button>
+          <button type="button" data-theme="sepia" class="theme-btn py-2.5 rounded-xl border-2 bg-[#EDE2CE] text-[#33271A] text-[11px] font-semibold">세피아</button>
+          <button type="button" data-theme="dark" class="theme-btn py-2.5 rounded-xl border-2 bg-[#161920] text-[#DCE1E8] text-[11px] font-semibold">다크</button>
+          <button type="button" data-theme="oled" class="theme-btn py-2.5 rounded-xl border-2 bg-black text-slate-200 text-[11px] font-semibold">OLED</button>
         </div>
+      </div>
 
-        <!-- Font Family -->
-        <div>
-          <span class="block text-xs font-semibold text-slate-600 mb-2">글꼴</span>
-          <div class="grid grid-cols-2 gap-2">
-            <button data-font="sans" class="font-btn py-2 rounded-xl border border-slate-200 text-xs font-medium">고딕 (Noto Sans)</button>
-            <button data-font="serif" class="font-btn py-2 rounded-xl border border-slate-200 text-xs font-medium font-serif-kr">명조 (Noto Serif)</button>
-          </div>
+      <!-- Font Family -->
+      <div class="space-y-2">
+        <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400">글꼴</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-font="sans" class="font-btn py-2.5 rounded-xl border text-xs font-medium font-sans-kr">본고딕</button>
+          <button type="button" data-font="serif" class="font-btn py-2.5 rounded-xl border text-xs font-medium font-serif-kr">본명조</button>
+          <button type="button" data-font="batang" class="font-btn py-2.5 rounded-xl border text-xs font-medium font-batang-kr">고운바탕</button>
         </div>
+      </div>
 
+      <!-- Font Size / Line Height / Paragraph Gap Steppers -->
+      <div class="space-y-3">
         <!-- Font Size -->
-        <div>
-          <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
-            <span>글자 크기</span>
-            <span id="lbl-font-size">17px</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 w-16 shrink-0">글자 크기</span>
+          <div class="flex items-center gap-2 flex-1">
+            <button id="btn-font-dec" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">−</button>
+            <span id="lbl-font-size" class="flex-1 text-center text-xs font-bold tabular-nums">17px</span>
+            <button id="btn-font-inc" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">+</button>
           </div>
-          <input id="range-font-size" type="range" min="14" max="24" step="1" value="17" class="w-full accent-emerald-600" />
         </div>
 
         <!-- Line Height -->
-        <div>
-          <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
-            <span>줄 간격</span>
-            <span id="lbl-line-height">1.75</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 w-16 shrink-0">줄 간격</span>
+          <div class="flex items-center gap-2 flex-1">
+            <button id="btn-lh-dec" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">−</button>
+            <span id="lbl-line-height" class="flex-1 text-center text-xs font-bold tabular-nums">1.80</span>
+            <button id="btn-lh-inc" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">+</button>
           </div>
-          <input id="range-line-height" type="range" min="1.4" max="2.2" step="0.05" value="1.75" class="w-full accent-emerald-600" />
+        </div>
+
+        <!-- Paragraph Gap -->
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 w-16 shrink-0">문단 간격</span>
+          <div class="flex items-center gap-2 flex-1">
+            <button id="btn-pgap-dec" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">−</button>
+            <span id="lbl-para-gap" class="flex-1 text-center text-xs font-bold tabular-nums">18px</span>
+            <button id="btn-pgap-inc" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-darkelev font-bold text-base flex items-center justify-center shrink-0 active:scale-95">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side Margin & Original Display -->
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div class="space-y-1.5">
+          <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400">좌우 여백</span>
+          <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-darkelev rounded-xl">
+            <button type="button" data-margin="narrow" class="margin-btn py-1.5 rounded-lg text-[11px] font-semibold">좁게</button>
+            <button type="button" data-margin="normal" class="margin-btn py-1.5 rounded-lg text-[11px] font-semibold">보통</button>
+            <button type="button" data-margin="wide" class="margin-btn py-1.5 rounded-lg text-[11px] font-semibold">넓게</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-semibold text-slate-500 dark:text-slate-400">원문 대조</span>
+          <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-darkelev rounded-xl">
+            <button type="button" data-orig="0" class="orig-btn py-1.5 rounded-lg text-[11px] font-semibold">꺼짐</button>
+            <button type="button" data-orig="1" class="orig-btn py-1.5 rounded-lg text-[11px] font-semibold">흐리게</button>
+            <button type="button" data-orig="2" class="orig-btn py-1.5 rounded-lg text-[11px] font-semibold">함께</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: TABLE OF CONTENTS (회차 목차) -->
-  <div id="modal-toc" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white text-slate-900 rounded-2xl max-w-md w-full max-h-[80vh] flex flex-col shadow-xl">
-      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-        <div>
-          <h3 id="toc-novel-title" class="text-base font-bold">목차</h3>
-          <p class="text-xs text-slate-500">저장된 회차를 선택해 바로 읽을 수 있습니다.</p>
+  <!-- ========================================================= -->
+  <!-- BOTTOM SHEET: TABLE OF CONTENTS (회차 목차)               -->
+  <!-- ========================================================= -->
+  <div id="modal-toc" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel bg-white dark:bg-darkcard text-slate-900 dark:text-slate-100 rounded-t-3xl w-full max-w-2xl max-h-[80dvh] flex flex-col shadow-2xl safe-bottom">
+      <div class="pt-3 pb-1">
+        <div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto"></div>
+      </div>
+      <div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="toc-novel-title" class="text-base font-bold truncate">목차</h3>
+          <p id="toc-novel-meta" class="text-xs text-slate-500 dark:text-slate-400">저장된 회차를 선택하세요</p>
         </div>
-        <button id="btn-close-toc" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+        <button id="btn-close-toc" type="button" class="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-darkelev text-slate-500 dark:text-slate-300 shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <div id="toc-list" class="p-3 overflow-y-auto space-y-1.5 flex-1"></div>
+      <div class="p-3 border-t border-slate-100 dark:border-slate-800">
+        <button id="btn-toc-add-ep" type="button" class="w-full py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>이 작품의 다음 회차 번역하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- IN-PAGE CONFIRMATION MODAL (No browser confirm())         -->
+  <!-- ========================================================= -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-5">
+    <div class="bg-white dark:bg-darkcard text-slate-900 dark:text-slate-100 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="confirm-title" class="text-base font-bold">확인</h3>
+        <p id="confirm-message" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-confirm-cancel" type="button" class="py-2.5 rounded-xl bg-slate-100 dark:bg-darkelev text-slate-700 dark:text-slate-300 text-xs font-semibold">취소</button>
+        <button id="btn-confirm-ok" type="button" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold">확인</button>
+      </div>
     </div>
   </div>
 
@@ -431,7 +757,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 {{note}}`;
 
     // =========================================================
-    // 2. SAMPLE NOVELS & EPISODES (Kakuyomu, Syosetu, Hameln)
+    // 2. SAMPLE NOVELS & EPISODES
     // =========================================================
     const SAMPLE_PACKS = {
       kakuyomu: {
@@ -476,7 +802,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
               '「あの、ここが新しい薬屋さんの家ですか？」',
               'そこに立っていたのは、赤いマントを羽織った少女ミリアだった。'
             ],
-            translatedParagraphs: null // Not translated yet, user can click "다음 화 번역하기"!
+            translatedParagraphs: null
           }
         ]
       },
@@ -544,13 +870,16 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     };
 
     // =========================================================
-    // 3. STATE MANAGEMENT & STORAGE
+    // 3. STATE MANAGEMENT (Backward-compatible STORAGE_KEY)
     // =========================================================
     const STORAGE_KEY = 'novelbridge_v1_state';
 
     const defaultState = {
       activeTab: 'library',
       libraryFilter: 'all',
+      libraryLayout: 'list', // 'list' | 'grid'
+      appTheme: 'system',    // 'light' | 'dark' | 'system'
+      syncReaderDark: true,
       settings: {
         apiKey: '',
         model: 'gemini-2.5-flash',
@@ -559,11 +888,13 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         systemPrompt: DEFAULT_SYSTEM_PROMPT
       },
       readerPrefs: {
-        theme: 'paper',
-        font: 'sans',
+        theme: 'paper',      // 'light' | 'paper' | 'sepia' | 'dark' | 'oled'
+        font: 'sans',        // 'sans' | 'serif' | 'batang'
         fontSize: 17,
-        lineHeight: 1.75,
-        originalMode: 0 // 0: hidden, 1: 40% subtle, 2: 100% visible
+        lineHeight: 1.8,
+        paraGap: 18,
+        margin: 'normal',    // 'narrow' | 'normal' | 'wide'
+        originalMode: 0      // 0: off, 1: subtle, 2: full
       },
       novels: [
         {
@@ -600,11 +931,16 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
+        // Migrate old 'green' reader theme cleanly
+        const mergedReader = { ...defaultState.readerPrefs, ...(parsed.readerPrefs || {}) };
+        if (!['light', 'paper', 'sepia', 'dark', 'oled'].includes(mergedReader.theme)) {
+          mergedReader.theme = 'paper';
+        }
         return {
           ...structuredClone(defaultState),
           ...parsed,
           settings: { ...defaultState.settings, ...(parsed.settings || {}) },
-          readerPrefs: { ...defaultState.readerPrefs, ...(parsed.readerPrefs || {}) }
+          readerPrefs: mergedReader
         };
       } catch (e) {
         return structuredClone(defaultState);
@@ -615,32 +951,113 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        // Ignore quota or sandbox storage errors gracefully
+        // Ignore storage errors in restricted environments
       }
     }
 
     let state = loadState();
+    let readerChromeVisible = true;
+    let tocTargetNovelId = null;
+    let confirmCallback = null;
 
     // =========================================================
-    // 4. UTILITIES & SITE DETECTOR
+    // 4. THEME & DARK MODE MANAGEMENT
+    // =========================================================
+    const systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    function isAppDarkActive() {
+      if (state.appTheme === 'dark') return true;
+      if (state.appTheme === 'light') return false;
+      return systemDarkQuery ? systemDarkQuery.matches : false;
+    }
+
+    function applyAppTheme() {
+      const dark = isAppDarkActive();
+      document.documentElement.classList.toggle('dark', dark);
+
+      const meta = document.getElementById('meta-theme-color');
+      if (meta) {
+        if (state.activeTab === 'reader') {
+          const map = { light: '#FFFFFF', paper: '#F6F3EA', sepia: '#EDE2CE', dark: '#161920', oled: '#000000' };
+          meta.setAttribute('content', map[getEffectiveReaderTheme()] || '#0B0E14');
+        } else {
+          meta.setAttribute('content', dark ? '#0B0E14' : '#FFFFFF');
+        }
+      }
+
+      const moonIcon = document.getElementById('icon-theme-moon');
+      const sunIcon = document.getElementById('icon-theme-sun');
+      if (moonIcon && sunIcon) {
+        moonIcon.classList.toggle('hidden', dark);
+        sunIcon.classList.toggle('hidden', !dark);
+      }
+
+      // Highlight Settings 3-way theme buttons
+      document.querySelectorAll('.app-theme-btn').forEach(btn => {
+        const active = btn.dataset.appTheme === state.appTheme;
+        btn.className = `app-theme-btn py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+          active
+            ? 'bg-white dark:bg-darkcard text-emerald-600 dark:text-emerald-400 shadow-sm'
+            : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+
+      const syncChk = document.getElementById('setting-sync-reader-dark');
+      if (syncChk) syncChk.checked = !!state.syncReaderDark;
+
+      if (state.activeTab === 'reader') {
+        applyReaderTheme();
+      }
+    }
+
+    function getEffectiveReaderTheme() {
+      if (state.syncReaderDark && isAppDarkActive()) {
+        return state.readerPrefs.theme === 'oled' ? 'oled' : 'dark';
+      }
+      return state.readerPrefs.theme || 'paper';
+    }
+
+    if (systemDarkQuery && systemDarkQuery.addEventListener) {
+      systemDarkQuery.addEventListener('change', () => {
+        if (state.appTheme === 'system') applyAppTheme();
+      });
+    }
+
+    // =========================================================
+    // 5. UTILITIES, COVER PALETTES, TOAST & CONFIRM
     // =========================================================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
       const colors = {
-        info: 'bg-slate-800 text-white',
+        info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900',
         success: 'bg-emerald-600 text-white',
         warn: 'bg-amber-500 text-white',
         error: 'bg-rose-600 text-white'
       };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-semibold text-center transition-all duration-300 ${colors[type] || colors.info}`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
         el.style.transform = 'translateY(-6px)';
         setTimeout(() => el.remove(), 300);
-      }, 3200);
+      }, 2800);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function detectSite(url) {
@@ -655,12 +1072,27 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 
     function getSiteBadgeColor(siteKey) {
       switch (siteKey) {
-        case 'kakuyomu': return 'bg-sky-100 text-sky-800';
-        case 'syosetu': return 'bg-amber-100 text-amber-800';
-        case 'hameln': return 'bg-purple-100 text-purple-800';
-        case 'nocturne': return 'bg-rose-100 text-rose-800';
-        default: return 'bg-slate-100 text-slate-700';
+        case 'kakuyomu': return 'bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300';
+        case 'syosetu': return 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300';
+        case 'hameln': return 'bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300';
+        case 'nocturne': return 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300';
+        default: return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
       }
+    }
+
+    function getCoverGradient(novel) {
+      const palettes = [
+        'from-emerald-600 to-teal-900',
+        'from-sky-600 to-indigo-900',
+        'from-amber-600 to-orange-900',
+        'from-violet-600 to-purple-950',
+        'from-rose-600 to-pink-950',
+        'from-slate-600 to-slate-900'
+      ];
+      let hash = 0;
+      const key = novel.title || novel.id || '';
+      for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) | 0;
+      return palettes[Math.abs(hash) % palettes.length];
     }
 
     function splitParagraphs(text) {
@@ -671,102 +1103,229 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     }
 
     // =========================================================
-    // 5. NAVIGATION & UI RENDERING
+    // 6. NAVIGATION & HEADER
     // =========================================================
     function switchTab(tab) {
       state.activeTab = tab;
       saveState();
 
+      const isReader = tab === 'reader';
+      document.getElementById('app-header').classList.toggle('hidden', isReader);
+      document.getElementById('bottom-nav').classList.toggle('hidden', isReader);
+
       document.getElementById('view-library').classList.toggle('hidden', tab !== 'library');
       document.getElementById('view-translate').classList.toggle('hidden', tab !== 'translate');
-      document.getElementById('view-reader').classList.toggle('hidden', tab !== 'reader');
+      document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('view-reader').classList.toggle('hidden', !isReader);
 
-      document.querySelectorAll('.nav-tab').forEach(btn => {
-        btn.classList.remove('bg-emerald-50', 'text-emerald-700');
-        btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+      const titles = { library: '내 서재', translate: 'URL 번역', settings: '설정' };
+      const titleEl = document.getElementById('header-title');
+      if (titleEl && titles[tab]) titleEl.textContent = titles[tab];
+
+      // Update Bottom Nav active styles
+      ['library', 'translate', 'settings'].forEach(t => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (!btn) return;
+        const active = t === tab;
+        btn.classList.toggle('text-emerald-600', active);
+        btn.classList.toggle('dark:text-emerald-400', active);
+        btn.classList.toggle('text-slate-400', !active);
+        btn.classList.toggle('dark:text-slate-500', !active);
+        const span = btn.querySelector('span');
+        if (span) {
+          span.classList.toggle('font-bold', active);
+          span.classList.toggle('font-medium', !active);
+        }
       });
-      const activeBtn = document.getElementById(`tab-btn-${tab}`);
-      if (activeBtn) {
-        activeBtn.classList.add('bg-emerald-50', 'text-emerald-700');
-        activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100');
-      }
+
+      applyAppTheme();
 
       if (tab === 'library') renderLibrary();
       if (tab === 'translate') renderTranslateForm();
-      if (tab === 'reader') renderReader();
+      if (tab === 'settings') renderSettingsForm();
+      if (tab === 'reader') {
+        readerChromeVisible = true;
+        updateReaderChromeVisibility();
+        renderReader();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
     }
 
     function updateApiStatusBadge() {
       const hasKey = state.settings.apiKey.trim().length > 0;
       const dot = document.getElementById('api-status-dot');
+      const navDot = document.getElementById('nav-settings-dot');
       const txt = document.getElementById('api-status-text');
       const hint = document.getElementById('translate-mode-hint');
+
       if (hasKey) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        txt.textContent = state.settings.model;
-        hint.innerHTML = `<strong class="text-emerald-700">${state.settings.model}</strong> 모델로 실제 AI 번역을 실행합니다.`;
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        if (navDot) navDot.className = 'absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-darkbg';
+        txt.textContent = 'API 연결됨';
+        hint.innerHTML = `<strong class="text-emerald-600 dark:text-emerald-400">${escapeHtml(state.settings.model)}</strong> 모델로 실제 AI 번역을 실행합니다.`;
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        if (navDot) navDot.className = 'absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-white dark:ring-darkbg';
         txt.textContent = '데모 모드';
-        hint.innerHTML = 'API 키 미입력 시 <strong class="text-amber-600">데모 번역 모드</strong>로 동작합니다.';
+        hint.innerHTML = 'API 키 미입력 시 <strong class="text-amber-500">데모 번역 모드</strong>로 동작합니다.';
       }
     }
 
     // =========================================================
-    // 6. LIBRARY RENDERING
+    // 7. LIBRARY RENDERING (Ridibooks / Series style)
     // =========================================================
-    function renderLibrary() {
-      const grid = document.getElementById('library-grid');
-      grid.innerHTML = '';
+    function updateFilterChips() {
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        const active = btn.dataset.filter === state.libraryFilter;
+        btn.className = `filter-chip shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+          active
+            ? 'bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 shadow-sm'
+            : 'bg-white dark:bg-darkcard border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+        }`;
+      });
+    }
 
+    function updateLayoutToggleIcon() {
+      const isGrid = state.libraryLayout === 'grid';
+      document.getElementById('icon-layout-grid').classList.toggle('hidden', isGrid);
+      document.getElementById('icon-layout-list').classList.toggle('hidden', !isGrid);
+    }
+
+    function renderLibrary() {
+      updateFilterChips();
+      updateLayoutToggleIcon();
+
+      // 1) Continue Reading Hero Card
+      const heroWrap = document.getElementById('continue-reading-wrap');
+      const lastNovel = state.novels.find(n => n.id === state.currentReader.novelId) || state.novels[0];
+      if (lastNovel) {
+        const lastEp = lastNovel.episodes.find(e => e.num === lastNovel.lastReadEpisodeNum) || lastNovel.episodes[0];
+        const translatedCount = lastNovel.episodes.filter(e => e.translatedParagraphs && e.translatedParagraphs.length > 0).length;
+        const totalCount = Math.max(1, lastNovel.episodes.length);
+        const pct = Math.round((translatedCount / totalCount) * 100);
+        const grad = getCoverGradient(lastNovel);
+
+        heroWrap.innerHTML = `
+          <div class="bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 shadow-sm flex items-center gap-3.5">
+            <div class="book-cover w-16 h-22 rounded-xl bg-gradient-to-br ${grad} text-white p-2 flex flex-col justify-between shrink-0" style="height: 88px;">
+              <span class="text-[9px] font-bold uppercase tracking-wider opacity-85 truncate">${escapeHtml(lastNovel.siteLabel)}</span>
+              <span class="text-[11px] font-bold leading-tight line-clamp-3">${escapeHtml(lastNovel.title)}</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">최근 읽은 작품</span>
+              </div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(lastNovel.title)}</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(lastEp ? lastEp.title : '1화')}</p>
+              <div class="flex items-center gap-2 pt-0.5">
+                <div class="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">${translatedCount}/${totalCount}화</span>
+              </div>
+            </div>
+            <button id="btn-hero-continue" type="button" class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm shrink-0 whitespace-nowrap active:scale-95 transition">
+              이어읽기
+            </button>
+          </div>
+        `;
+        document.getElementById('btn-hero-continue').addEventListener('click', () => {
+          const epNum = lastNovel.lastReadEpisodeNum || (lastNovel.episodes[0] && lastNovel.episodes[0].num) || 1;
+          openReader(lastNovel.id, epNum);
+        });
+      } else {
+        heroWrap.innerHTML = '';
+      }
+
+      // 2) Filtered Novels
       const filtered = state.novels.filter(n =>
         state.libraryFilter === 'all' || n.site === state.libraryFilter
       );
+      document.getElementById('library-count-label').textContent = `총 ${filtered.length}작품`;
+
+      const grid = document.getElementById('library-grid');
+      grid.innerHTML = '';
 
       if (filtered.length === 0) {
+        grid.className = 'space-y-3';
         grid.innerHTML = `
-          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
-            <p class="text-sm text-slate-500">해당 분류에 저장된 소설이 없습니다.</p>
-            <button id="empty-go-translate" class="px-4 py-2 bg-emerald-600 text-white text-xs font-medium rounded-xl">새 소설 번역하기</button>
+          <div class="bg-white dark:bg-darkcard rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
+            <p class="text-sm text-slate-500 dark:text-slate-400">해당 분류에 저장된 작품이 없습니다.</p>
+            <button id="empty-go-translate" type="button" class="px-4 py-2.5 bg-emerald-600 text-white text-xs font-bold rounded-xl">새 소설 URL 번역하기</button>
           </div>
         `;
-        const emptyBtn = document.getElementById('empty-go-translate');
-        if (emptyBtn) emptyBtn.addEventListener('click', () => switchTab('translate'));
+        document.getElementById('empty-go-translate').addEventListener('click', () => switchTab('translate'));
         return;
       }
+
+      const isGrid = state.libraryLayout === 'grid';
+      grid.className = isGrid ? 'grid grid-cols-2 gap-3' : 'space-y-3';
 
       filtered.forEach(novel => {
         const translatedCount = novel.episodes.filter(e => e.translatedParagraphs && e.translatedParagraphs.length > 0).length;
         const totalCount = novel.episodes.length;
+        const grad = getCoverGradient(novel);
         const card = document.createElement('div');
-        card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4';
 
-        card.innerHTML = `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getSiteBadgeColor(novel.site)}">${novel.siteLabel}</span>
-              <span class="text-xs text-slate-400">번역 ${translatedCount}/${totalCount}화</span>
+        if (isGrid) {
+          card.className = 'bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 shadow-sm flex flex-col justify-between gap-2.5';
+          card.innerHTML = `
+            <div data-action="read-novel" class="cursor-pointer space-y-2">
+              <div class="book-cover w-full aspect-[3/4] rounded-xl bg-gradient-to-br ${grad} text-white p-3 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="px-2 py-0.5 rounded-md bg-black/25 backdrop-blur-sm text-[10px] font-semibold">${escapeHtml(novel.siteLabel)}</span>
+                  <span class="text-[10px] font-semibold opacity-90">${translatedCount}/${totalCount}화</span>
+                </div>
+                <div class="text-sm font-bold leading-snug line-clamp-3">${escapeHtml(novel.title)}</div>
+              </div>
+              <h3 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug">${escapeHtml(novel.title)}</h3>
             </div>
-            <h3 class="font-bold text-slate-900 text-base leading-snug">${escapeHtml(novel.title)}</h3>
-            <p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(novel.styleNote || '작성된 번역 지침 없음')}</p>
-            <div class="flex flex-wrap gap-1 pt-1">
-              ${(novel.glossary || []).slice(0, 4).map(g => `<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[11px]">${escapeHtml(g.src)} → ${escapeHtml(g.tgt)}</span>`).join('')}
+            <div class="flex items-center justify-between gap-1 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button type="button" data-action="open-toc" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">목차</button>
+              <button type="button" data-action="edit-note" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 px-1.5 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40">노트</button>
+              <button type="button" data-action="delete-novel" class="text-[11px] font-semibold text-rose-500 px-1.5 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40">삭제</button>
             </div>
-          </div>
-          <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <div class="flex items-center gap-1.5">
-              <button data-action="edit-note" data-id="${novel.id}" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">노트/추가번역</button>
-              <button data-action="delete-novel" data-id="${novel.id}" class="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition">삭제</button>
+          `;
+        } else {
+          card.className = 'bg-white dark:bg-darkcard rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 shadow-sm space-y-3';
+          card.innerHTML = `
+            <div data-action="read-novel" class="flex items-start gap-3 cursor-pointer">
+              <div class="book-cover w-14 rounded-xl bg-gradient-to-br ${grad} text-white p-2 flex flex-col justify-end shrink-0" style="height: 76px;">
+                <span class="text-[10px] font-bold leading-tight line-clamp-3">${escapeHtml(novel.title)}</span>
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${getSiteBadgeColor(novel.site)} whitespace-nowrap">${escapeHtml(novel.siteLabel)}</span>
+                  <span class="text-[11px] font-medium text-slate-400 tabular-nums shrink-0">번역 ${translatedCount}/${totalCount}화</span>
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">${escapeHtml(novel.title)}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">${escapeHtml(novel.styleNote || '작성된 번역 지침 없음')}</p>
+              </div>
             </div>
-            <button data-action="read-novel" data-id="${novel.id}" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
-              ${novel.lastReadEpisodeNum ? `${novel.lastReadEpisodeNum}화 이어읽기` : '읽기'}
-            </button>
-          </div>
-        `;
+            <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="open-toc" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-darkelev rounded-lg whitespace-nowrap active:scale-95 transition">목차</button>
+                <button type="button" data-action="edit-note" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-darkelev rounded-lg whitespace-nowrap active:scale-95 transition">노트/번역</button>
+                <button type="button" data-action="delete-novel" class="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition" aria-label="삭제">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <button type="button" data-action="read-novel" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl whitespace-nowrap active:scale-95 transition">
+                ${novel.lastReadEpisodeNum ? `${novel.lastReadEpisodeNum}화 읽기` : '읽기'}
+              </button>
+            </div>
+          `;
+        }
 
-        card.querySelector('[data-action="read-novel"]').addEventListener('click', () => {
-          const epNum = novel.lastReadEpisodeNum || (novel.episodes[0] && novel.episodes[0].num) || 1;
-          openReader(novel.id, epNum);
+        card.querySelectorAll('[data-action="read-novel"]').forEach(el => {
+          el.addEventListener('click', () => {
+            const epNum = novel.lastReadEpisodeNum || (novel.episodes[0] && novel.episodes[0].num) || 1;
+            openReader(novel.id, epNum);
+          });
+        });
+
+        card.querySelector('[data-action="open-toc"]').addEventListener('click', () => {
+          openTocModal(novel.id);
         });
 
         card.querySelector('[data-action="edit-note"]').addEventListener('click', () => {
@@ -775,26 +1334,22 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         });
 
         card.querySelector('[data-action="delete-novel"]').addEventListener('click', () => {
-          state.novels = state.novels.filter(n => n.id !== novel.id);
-          saveState();
-          renderLibrary();
-          showToast('서재에서 삭제되었습니다.', 'info');
+          openConfirm('작품 삭제', `"${novel.title}" 작품과 저장된 회차를 서재에서 삭제할까요?`, () => {
+            state.novels = state.novels.filter(n => n.id !== novel.id);
+            saveState();
+            renderLibrary();
+            showToast('서재에서 삭제되었습니다.', 'info');
+          });
         });
 
         grid.appendChild(card);
       });
-    }
 
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      if (window.lucide) window.lucide.createIcons();
     }
 
     // =========================================================
-    // 7. TRANSLATE FORM & GEMINI API LOGIC
+    // 8. TRANSLATE FORM & GEMINI API LOGIC
     // =========================================================
     function renderTranslateForm() {
       const f = state.draftForm;
@@ -814,9 +1369,9 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     function updateSiteBadgeFromUrl(url) {
       const info = detectSite(url);
       const badge = document.getElementById('detected-site-badge');
-      if (url.trim()) {
+      if (url && url.trim()) {
         badge.textContent = info.label;
-        badge.className = `px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${getSiteBadgeColor(info.key)}`;
+        badge.className = `px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${getSiteBadgeColor(info.key)}`;
         badge.classList.remove('hidden');
       } else {
         badge.classList.add('hidden');
@@ -835,8 +1390,8 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       container.innerHTML = '';
       (state.draftForm.glossary || []).forEach((item, idx) => {
         const chip = document.createElement('span');
-        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium';
-        chip.innerHTML = `<span>${escapeHtml(item.src)} → ${escapeHtml(item.tgt)}</span><button class="hover:text-rose-600 font-bold" title="삭제">×</button>`;
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 text-xs font-medium';
+        chip.innerHTML = `<span>${escapeHtml(item.src)} → ${escapeHtml(item.tgt)}</span><button type="button" class="hover:text-rose-500 font-bold leading-none" aria-label="삭제">×</button>`;
         chip.querySelector('button').addEventListener('click', () => {
           state.draftForm.glossary.splice(idx, 1);
           renderGlossaryList();
@@ -850,7 +1405,6 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       if (!pack) return;
       const ep = pack.episodes[epIndex] || pack.episodes[0];
 
-      // Also ensure the novel exists in library with all episodes so prev/next works smoothly
       let existing = state.novels.find(n => n.id === pack.novelId);
       if (!existing) {
         existing = {
@@ -880,7 +1434,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         glossary: [...pack.glossary]
       };
       renderTranslateForm();
-      showToast(`${pack.siteLabel} 샘플 (${ep.title})을 불러왔습니다.`, 'success');
+      showToast(`${pack.siteLabel} 샘플 (${ep.title}) 불러옴`, 'success');
     }
 
     function loadNovelIntoForm(novelId, targetEpNum = null) {
@@ -922,16 +1476,13 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         for (let i = 1; i <= expectedCount; i++) {
           let line = map[i] || '';
           (glossary || []).forEach(g => {
-            if (g.src && g.tgt) {
-              line = line.split(g.src).join(g.tgt);
-            }
+            if (g.src && g.tgt) line = line.split(g.src).join(g.tgt);
           });
           results.push(line || '(번역 누락)');
         }
         return results;
       }
 
-      // Fallback: plain line split
       const plainLines = rawText
         .replace(/<\/?main[^>]*>/gi, '')
         .split(/\r?\n/)
@@ -962,7 +1513,6 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 
       return paragraphs.map(p => {
         let out = p;
-        // Apply user glossary first
         (glossary || []).forEach(g => {
           if (g.src && g.tgt) out = out.split(g.src).join(g.tgt);
         });
@@ -970,10 +1520,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
           if (p === jp) return kr;
           out = out.split(jp).join(kr);
         }
-        if (out === p) {
-          return `[데모 번역] ${out}`;
-        }
-        return out;
+        return out === p ? `[데모 번역] ${out}` : out;
       });
     }
 
@@ -1034,15 +1581,13 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
           if (!rawOut) throw new Error('API 응답이 비어 있습니다.');
 
           translatedParagraphs = parseColomoXmlOutput(rawOut, paragraphs.length, glossary);
-          showToast('Gemini API 번역이 완료되었습니다!', 'success');
+          showToast('Gemini AI 번역 완료!', 'success');
         } else {
-          // Demo mode simulation
-          await new Promise(r => setTimeout(r, 450));
+          await new Promise(r => setTimeout(r, 400));
           translatedParagraphs = demoTranslateParagraphs(paragraphs, glossary);
-          showToast('데모 모드로 번역되어 서재에 저장되었습니다.', 'success');
+          showToast('데모 번역 완료 · 서재에 저장됨', 'success');
         }
 
-        // Save into state.novels
         const siteInfo = detectSite(url);
         let novel = state.novels.find(n => n.title === title);
         if (!novel) {
@@ -1089,32 +1634,115 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
     }
 
     // =========================================================
-    // 8. WEB NOVEL READER RENDERING
+    // 9. SETTINGS FORM
+    // =========================================================
+    function renderSettingsForm() {
+      document.getElementById('setting-api-key').value = state.settings.apiKey || '';
+      document.getElementById('setting-model').value = state.settings.model || 'gemini-2.5-flash';
+      document.getElementById('setting-temp').value = state.settings.temperature ?? 0.7;
+      document.getElementById('setting-temp-val').textContent = state.settings.temperature ?? 0.7;
+      document.getElementById('setting-proxy').value = state.settings.corsProxy || '';
+      applyAppTheme();
+    }
+
+    // =========================================================
+    // 10. IMMERSIVE WEB NOVEL READER
     // =========================================================
     function openReader(novelId, episodeNum) {
       state.currentReader = { novelId, episodeNum };
       const novel = state.novels.find(n => n.id === novelId);
-      if (novel) {
-        novel.lastReadEpisodeNum = episodeNum;
-      }
+      if (novel) novel.lastReadEpisodeNum = episodeNum;
       saveState();
       switchTab('reader');
     }
 
+    function updateReaderChromeVisibility() {
+      const topBar = document.getElementById('reader-top-bar');
+      const botBar = document.getElementById('reader-bottom-bar');
+      topBar.style.transform = readerChromeVisible ? 'translateY(0)' : 'translateY(-110%)';
+      botBar.style.transform = readerChromeVisible ? 'translateY(0)' : 'translateY(110%)';
+    }
+
     function applyReaderTheme() {
       const sec = document.getElementById('view-reader');
-      sec.classList.remove('reader-theme-light', 'reader-theme-paper', 'reader-theme-dark', 'reader-theme-green');
-      sec.classList.add(`reader-theme-${state.readerPrefs.theme}`);
+      const effTheme = getEffectiveReaderTheme();
+      sec.classList.remove('reader-theme-light', 'reader-theme-paper', 'reader-theme-sepia', 'reader-theme-dark', 'reader-theme-oled');
+      sec.classList.add(`reader-theme-${effTheme}`);
 
       const area = document.getElementById('reader-paragraphs');
-      area.classList.toggle('font-serif-kr', state.readerPrefs.font === 'serif');
-      area.classList.toggle('font-sans-kr', state.readerPrefs.font !== 'serif');
+      area.classList.remove('font-sans-kr', 'font-serif-kr', 'font-batang-kr');
+      const fontMap = { sans: 'font-sans-kr', serif: 'font-serif-kr', batang: 'font-batang-kr' };
+      area.classList.add(fontMap[state.readerPrefs.font] || 'font-sans-kr');
       area.style.fontSize = `${state.readerPrefs.fontSize}px`;
       area.style.lineHeight = state.readerPrefs.lineHeight;
+      area.style.gap = `${state.readerPrefs.paraGap || 18}px`;
 
-      const modes = ['숨김', '흐리게', '함께 보기'];
-      document.getElementById('original-mode-label').textContent = modes[state.readerPrefs.originalMode] || '숨김';
+      const article = document.getElementById('reader-content-area');
+      const marginMap = { narrow: '14px', normal: '22px', wide: '32px' };
+      const pad = marginMap[state.readerPrefs.margin] || '22px';
+      article.style.paddingLeft = pad;
+      article.style.paddingRight = pad;
+
+      const modes = ['꺼짐', '흐리게', '함께'];
+      document.getElementById('original-mode-label').textContent = modes[state.readerPrefs.originalMode] || '꺼짐';
+
+      // Sync Appearance Sheet highlights
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const active = btn.dataset.theme === effTheme;
+        btn.classList.toggle('border-emerald-500', active);
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-emerald-500/30', active);
+        btn.classList.toggle('border-slate-200', !active && ['light', 'paper', 'sepia'].includes(btn.dataset.theme));
+        btn.classList.toggle('border-slate-700', !active && ['dark', 'oled'].includes(btn.dataset.theme));
+      });
+
+      document.querySelectorAll('.font-btn').forEach(btn => {
+        const active = btn.dataset.font === state.readerPrefs.font;
+        btn.className = `font-btn py-2.5 rounded-xl border text-xs font-semibold transition ${
+          btn.dataset.font === 'serif' ? 'font-serif-kr' : btn.dataset.font === 'batang' ? 'font-batang-kr' : 'font-sans-kr'
+        } ${
+          active
+            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+            : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+        }`;
+      });
+
+      document.querySelectorAll('.margin-btn').forEach(btn => {
+        const active = btn.dataset.margin === (state.readerPrefs.margin || 'normal');
+        btn.className = `margin-btn py-1.5 rounded-lg text-[11px] font-semibold transition ${
+          active ? 'bg-white dark:bg-darkcard text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+
+      document.querySelectorAll('.orig-btn').forEach(btn => {
+        const active = Number(btn.dataset.orig) === state.readerPrefs.originalMode;
+        btn.className = `orig-btn py-1.5 rounded-lg text-[11px] font-semibold transition ${
+          active ? 'bg-white dark:bg-darkcard text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
+        }`;
+      });
+
+      document.getElementById('lbl-font-size').textContent = `${state.readerPrefs.fontSize}px`;
+      document.getElementById('lbl-line-height').textContent = Number(state.readerPrefs.lineHeight).toFixed(2);
+      document.getElementById('lbl-para-gap').textContent = `${state.readerPrefs.paraGap || 18}px`;
+
+      const meta = document.getElementById('meta-theme-color');
+      if (meta && state.activeTab === 'reader') {
+        const map = { light: '#FFFFFF', paper: '#F6F3EA', sepia: '#EDE2CE', dark: '#161920', oled: '#000000' };
+        meta.setAttribute('content', map[effTheme] || '#F6F3EA');
+      }
     }
+
+    function updateReadingProgress() {
+      if (state.activeTab !== 'reader') return;
+      const doc = document.documentElement;
+      const scrollTop = window.scrollY || doc.scrollTop;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100)));
+      document.getElementById('reader-progress-line').style.width = `${pct}%`;
+      document.getElementById('reader-progress-pct').textContent = `${pct}%`;
+    }
+
+    window.addEventListener('scroll', updateReadingProgress, { passive: true });
 
     function renderReader() {
       applyReaderTheme();
@@ -1123,7 +1751,9 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       if (!novel) {
         document.getElementById('reader-novel-title').textContent = '서재가 비어 있습니다';
         document.getElementById('reader-ep-title').textContent = '-';
-        document.getElementById('reader-paragraphs').innerHTML = '<p class="text-sm opacity-70">먼저 소설을 번역해 주세요.</p>';
+        document.getElementById('reader-header-novel').textContent = '서재가 비어 있습니다';
+        document.getElementById('reader-header-episode').textContent = '먼저 소설을 번역해 주세요';
+        document.getElementById('reader-paragraphs').innerHTML = '';
         return;
       }
 
@@ -1132,15 +1762,18 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
 
       document.getElementById('reader-novel-title').textContent = novel.title;
       document.getElementById('reader-ep-title').textContent = ep.title;
+      document.getElementById('reader-header-novel').textContent = novel.title;
+      document.getElementById('reader-header-episode').textContent = ep.title;
+      document.getElementById('reader-progress-ep').textContent = ep.title;
 
       const container = document.getElementById('reader-paragraphs');
       container.innerHTML = '';
 
       if (!ep.translatedParagraphs || ep.translatedParagraphs.length === 0) {
         container.innerHTML = `
-          <div class="py-12 text-center space-y-4">
-            <p class="text-sm opacity-80">이 회차(${escapeHtml(ep.title)})는 아직 번역되지 않았습니다.</p>
-            <button id="btn-translate-this-ep" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition">
+          <div class="py-12 text-center space-y-4" onclick="event.stopPropagation()">
+            <p class="text-sm reader-muted">이 회차(${escapeHtml(ep.title)})는 아직 번역되지 않았습니다.</p>
+            <button id="btn-translate-this-ep" type="button" class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-2xl shadow-sm transition">
               이 회차 지금 번역하기
             </button>
           </div>
@@ -1153,17 +1786,17 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         ep.translatedParagraphs.forEach((kr, idx) => {
           const jp = (ep.sourceParagraphs && ep.sourceParagraphs[idx]) || '';
           const block = document.createElement('div');
-          block.className = 'space-y-1';
+          block.className = 'space-y-1.5';
 
           if (jp && state.readerPrefs.originalMode > 0) {
             const origP = document.createElement('p');
-            origP.className = 'text-[0.82em] leading-snug select-text ' + (state.readerPrefs.originalMode === 1 ? 'opacity-40' : 'opacity-75');
+            origP.className = 'text-[0.8em] leading-snug ' + (state.readerPrefs.originalMode === 1 ? 'opacity-40' : 'opacity-75');
             origP.textContent = jp;
             block.appendChild(origP);
           }
 
           const transP = document.createElement('p');
-          transP.className = 'leading-[inherit]';
+          transP.className = 'leading-[inherit] break-keep';
           transP.textContent = kr;
           block.appendChild(transP);
 
@@ -1171,27 +1804,19 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         });
       }
 
-      // Prev / Next buttons
+      // Prev / Next Logic
       const sortedEps = [...novel.episodes].sort((a, b) => a.num - b.num);
       const curIdx = sortedEps.findIndex(e => e.num === ep.num);
       const prevEp = curIdx > 0 ? sortedEps[curIdx - 1] : null;
       const nextEp = curIdx >= 0 && curIdx < sortedEps.length - 1 ? sortedEps[curIdx + 1] : null;
 
-      const prevBtn = document.getElementById('btn-prev-episode');
-      const nextBtn = document.getElementById('btn-next-episode');
-      const nextLbl = document.getElementById('btn-next-label');
+      document.getElementById('reader-ep-counter').textContent = `${curIdx + 1} / ${sortedEps.length}화`;
 
-      prevBtn.disabled = !prevEp;
-      prevBtn.onclick = () => prevEp && openReader(novel.id, prevEp.num);
-
-      if (nextEp) {
-        nextBtn.disabled = false;
-        nextLbl.textContent = nextEp.translatedParagraphs ? '다음 화' : '다음 화 (번역하기)';
-        nextBtn.onclick = () => openReader(novel.id, nextEp.num);
-      } else {
-        nextBtn.disabled = false;
-        nextLbl.textContent = '다음 화 추가 번역';
-        nextBtn.onclick = () => {
+      const goPrev = () => prevEp && openReader(novel.id, prevEp.num);
+      const goNext = () => {
+        if (nextEp) {
+          openReader(novel.id, nextEp.num);
+        } else {
           state.draftForm = {
             url: novel.urlBase || '',
             site: novel.site,
@@ -1204,32 +1829,101 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
           };
           switchTab('translate');
           showToast(`${ep.num + 1}화 원문을 입력해 이어서 번역하세요.`, 'info');
-        };
-      }
+        }
+      };
+
+      const prevBtn = document.getElementById('btn-prev-episode');
+      const endPrev = document.getElementById('btn-end-prev');
+      prevBtn.disabled = !prevEp;
+      endPrev.disabled = !prevEp;
+      prevBtn.onclick = goPrev;
+      endPrev.onclick = goPrev;
+
+      const nextBtn = document.getElementById('btn-next-episode');
+      const nextLbl = document.getElementById('btn-next-label');
+      const endNext = document.getElementById('btn-end-next');
+      const endNextLbl = document.getElementById('btn-end-next-label');
+
+      const nextText = nextEp ? (nextEp.translatedParagraphs ? '다음 화' : '다음 화 번역') : '다음 화 추가';
+      nextLbl.textContent = nextText;
+      endNextLbl.textContent = nextEp ? (nextEp.translatedParagraphs ? '다음 화 읽기' : '다음 화 번역하기') : '다음 화 추가 번역';
+      nextBtn.onclick = goNext;
+      endNext.onclick = goNext;
+
+      setTimeout(updateReadingProgress, 50);
+    }
+
+    function openTocModal(novelId) {
+      const novel = state.novels.find(n => n.id === novelId);
+      if (!novel) return;
+      tocTargetNovelId = novel.id;
+      document.getElementById('toc-novel-title').textContent = novel.title;
+      const translatedCount = novel.episodes.filter(e => e.translatedParagraphs && e.translatedParagraphs.length > 0).length;
+      document.getElementById('toc-novel-meta').textContent = `총 ${novel.episodes.length}화 · 번역 완료 ${translatedCount}화`;
+
+      const list = document.getElementById('toc-list');
+      list.innerHTML = '';
+      [...novel.episodes].sort((a, b) => a.num - b.num).forEach(ep => {
+        const isCurrent = state.currentReader.novelId === novel.id && ep.num === state.currentReader.episodeNum;
+        const hasTrans = ep.translatedParagraphs && ep.translatedParagraphs.length > 0;
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `w-full text-left px-3.5 py-3 rounded-xl text-sm flex items-center justify-between gap-2 transition ${
+          isCurrent
+            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold'
+            : 'hover:bg-slate-100 dark:hover:bg-darkelev text-slate-700 dark:text-slate-200'
+        }`;
+        item.innerHTML = `
+          <span class="truncate">${escapeHtml(ep.title)}</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+            hasTrans
+              ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+          }">${hasTrans ? '번역됨' : '미번역'}</span>
+        `;
+        item.addEventListener('click', () => {
+          document.getElementById('modal-toc').classList.add('hidden');
+          openReader(novel.id, ep.num);
+        });
+        list.appendChild(item);
+      });
+      document.getElementById('modal-toc').classList.remove('hidden');
     }
 
     // =========================================================
-    // 9. EVENT LISTENERS
+    // 11. EVENT LISTENERS
     // =========================================================
-    document.getElementById('nav-brand').addEventListener('click', () => switchTab('library'));
+    // Bottom Navigation
     document.getElementById('tab-btn-library').addEventListener('click', () => switchTab('library'));
     document.getElementById('tab-btn-translate').addEventListener('click', () => switchTab('translate'));
-    document.getElementById('tab-btn-reader').addEventListener('click', () => switchTab('reader'));
+    document.getElementById('tab-btn-settings').addEventListener('click', () => switchTab('settings'));
     document.getElementById('btn-goto-translate').addEventListener('click', () => switchTab('translate'));
+    document.getElementById('btn-header-api').addEventListener('click', () => switchTab('settings'));
 
-    // Library Filter Chips
+    // Quick Dark Mode Toggle in Header
+    document.getElementById('btn-quick-theme').addEventListener('click', () => {
+      state.appTheme = isAppDarkActive() ? 'light' : 'dark';
+      saveState();
+      applyAppTheme();
+      showToast(state.appTheme === 'dark' ? '다크 모드로 전환했습니다.' : '라이트 모드로 전환했습니다.', 'info');
+    });
+
+    // Library Filters & Layout Toggle
     document.querySelectorAll('.filter-chip').forEach(btn => {
       btn.addEventListener('click', () => {
         state.libraryFilter = btn.dataset.filter;
-        document.querySelectorAll('.filter-chip').forEach(b => {
-          b.className = 'filter-chip px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100';
-        });
-        btn.className = 'filter-chip px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-white';
+        saveState();
         renderLibrary();
       });
     });
 
-    // URL input & fetch
+    document.getElementById('btn-toggle-layout').addEventListener('click', () => {
+      state.libraryLayout = state.libraryLayout === 'grid' ? 'list' : 'grid';
+      saveState();
+      renderLibrary();
+    });
+
+    // URL Input & Fetch (CapacitorHttp compatible)
     document.getElementById('input-novel-url').addEventListener('input', (e) => {
       state.draftForm.url = e.target.value;
       updateSiteBadgeFromUrl(e.target.value);
@@ -1241,6 +1935,11 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         showToast('먼저 소설 회차 URL을 입력해주세요.', 'warn');
         return;
       }
+      const btn = document.getElementById('btn-fetch-url');
+      const lbl = document.getElementById('btn-fetch-label');
+      btn.disabled = true;
+      lbl.textContent = '불러오는 중...';
+
       const proxy = state.settings.corsProxy.trim();
       const targetUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
       try {
@@ -1278,18 +1977,25 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         updateSourceCount();
         showToast(`${paras.length}개 문단을 불러왔습니다.`, 'success');
       } catch (err) {
-        showToast('모바일 APK 앱에서는 바로 불러와지지만, 일반 웹 브라우저에서는 CORS 프록시 설정이 필요합니다. (' + err.message + ')', 'warn');
+        showToast('APK 앱에서는 바로 불러오며, 웹 미리보기에서는 샘플 또는 직접 붙여넣기를 이용해 주세요.', 'warn');
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'URL에서 원문 가져오기';
       }
     });
 
     document.getElementById('input-source-text').addEventListener('input', updateSourceCount);
+    document.getElementById('btn-clear-source').addEventListener('click', () => {
+      document.getElementById('input-source-text').value = '';
+      updateSourceCount();
+    });
 
     // Samples
     document.getElementById('btn-sample-kakuyomu').addEventListener('click', () => loadSamplePack('kakuyomu', 1));
     document.getElementById('btn-sample-syosetu').addEventListener('click', () => loadSamplePack('syosetu', 0));
     document.getElementById('btn-sample-hameln').addEventListener('click', () => loadSamplePack('hameln', 0));
 
-    // Glossary
+    // Glossary & Bulk Glossary
     document.getElementById('btn-add-glossary').addEventListener('click', () => {
       const src = document.getElementById('input-glossary-src').value.trim();
       const tgt = document.getElementById('input-glossary-tgt').value.trim();
@@ -1303,7 +2009,36 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       renderGlossaryList();
     });
 
-    // System prompt toggle & reset
+    document.getElementById('btn-toggle-bulk-glossary').addEventListener('click', () => {
+      document.getElementById('bulk-glossary-panel').classList.toggle('hidden');
+    });
+
+    document.getElementById('btn-apply-bulk-glossary').addEventListener('click', () => {
+      const raw = document.getElementById('input-bulk-glossary').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let added = 0;
+      lines.forEach(line => {
+        const sep = line.includes('=') ? '=' : (line.includes('->') ? '->' : null);
+        if (!sep) return;
+        const parts = line.split(sep);
+        const src = (parts[0] || '').trim();
+        const tgt = parts.slice(1).join(sep).trim();
+        if (src && tgt) {
+          state.draftForm.glossary.push({ src, tgt });
+          added++;
+        }
+      });
+      if (added > 0) {
+        document.getElementById('input-bulk-glossary').value = '';
+        document.getElementById('bulk-glossary-panel').classList.add('hidden');
+        renderGlossaryList();
+        showToast(`고유명사 ${added}건을 추가했습니다.`, 'success');
+      } else {
+        showToast('원문=번역어 형식으로 입력해주세요.', 'warn');
+      }
+    });
+
+    // System Prompt
     document.getElementById('btn-toggle-prompt').addEventListener('click', () => {
       document.getElementById('system-prompt-panel').classList.toggle('hidden');
     });
@@ -1318,10 +2053,117 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       showToast('시스템 프롬프트를 기본값으로 복원했습니다.', 'info');
     });
 
-    // Run translation
+    // Run Translation
     document.getElementById('btn-run-translate').addEventListener('click', runTranslation);
 
-    // Reader controls
+    // Settings Tab Controls
+    document.querySelectorAll('.app-theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.appTheme = btn.dataset.appTheme;
+        saveState();
+        applyAppTheme();
+      });
+    });
+
+    document.getElementById('setting-sync-reader-dark').addEventListener('change', (e) => {
+      state.syncReaderDark = e.target.checked;
+      saveState();
+      applyAppTheme();
+    });
+
+    document.getElementById('setting-temp').addEventListener('input', (e) => {
+      document.getElementById('setting-temp-val').textContent = e.target.value;
+    });
+
+    document.getElementById('btn-toggle-key-vis').addEventListener('click', () => {
+      const inp = document.getElementById('setting-api-key');
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      document.getElementById('btn-toggle-key-vis').textContent = isPwd ? '숨김' : '표시';
+    });
+
+    document.getElementById('btn-save-settings').addEventListener('click', () => {
+      state.settings.apiKey = document.getElementById('setting-api-key').value.trim();
+      state.settings.model = document.getElementById('setting-model').value;
+      state.settings.temperature = parseFloat(document.getElementById('setting-temp').value);
+      state.settings.corsProxy = document.getElementById('setting-proxy').value.trim();
+      saveState();
+      updateApiStatusBadge();
+      showToast('API 설정이 저장되었습니다.', 'success');
+    });
+
+    // Export / Import / Reset Data
+    document.getElementById('btn-export-data').addEventListener('click', () => {
+      try {
+        const exportObj = {
+          exportedAt: new Date().toISOString(),
+          novels: state.novels,
+          readerPrefs: state.readerPrefs
+        };
+        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `novelbridge_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('서재 백업 파일을 다운로드했습니다.', 'success');
+      } catch (e) {
+        showToast('백업 파일 생성에 실패했습니다.', 'error');
+      }
+    });
+
+    document.getElementById('input-import-data').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data.novels)) throw new Error('올바른 백업 파일이 아닙니다.');
+          state.novels = data.novels;
+          if (data.readerPrefs) state.readerPrefs = { ...state.readerPrefs, ...data.readerPrefs };
+          saveState();
+          showToast(`총 ${data.novels.length}개 작품을 복원했습니다.`, 'success');
+          switchTab('library');
+        } catch (err) {
+          showToast(`복원 실패: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-all-data').addEventListener('click', () => {
+      openConfirm('서재 초기화', '저장된 모든 작품과 설정이 초기화됩니다. 계속할까요?', () => {
+        state = structuredClone(defaultState);
+        saveState();
+        updateApiStatusBadge();
+        applyAppTheme();
+        switchTab('library');
+        showToast('모든 데이터가 초기화되었습니다.', 'info');
+      });
+    });
+
+    // Confirm Modal
+    document.getElementById('btn-confirm-cancel').addEventListener('click', () => {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      confirmCallback = null;
+    });
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (typeof confirmCallback === 'function') confirmCallback();
+      confirmCallback = null;
+    });
+
+    // Reader Tap-to-Toggle Chrome
+    document.getElementById('reader-content-area').addEventListener('click', (e) => {
+      if (window.getSelection && window.getSelection().toString().length > 0) return;
+      if (e.target.closest('button, a')) return;
+      readerChromeVisible = !readerChromeVisible;
+      updateReaderChromeVisibility();
+    });
+
     document.getElementById('btn-reader-back').addEventListener('click', () => switchTab('library'));
     document.getElementById('btn-toggle-original').addEventListener('click', () => {
       state.readerPrefs.originalMode = (state.readerPrefs.originalMode + 1) % 3;
@@ -1333,62 +2175,29 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       switchTab('translate');
     });
 
-    // Settings Modal
-    const modalSettings = document.getElementById('modal-settings');
-    document.getElementById('btn-open-settings').addEventListener('click', () => {
-      document.getElementById('setting-api-key').value = state.settings.apiKey;
-      document.getElementById('setting-model').value = state.settings.model;
-      document.getElementById('setting-temp').value = state.settings.temperature;
-      document.getElementById('setting-temp-val').textContent = state.settings.temperature;
-      document.getElementById('setting-proxy').value = state.settings.corsProxy || '';
-      modalSettings.classList.remove('hidden');
-    });
-    document.getElementById('setting-temp').addEventListener('input', (e) => {
-      document.getElementById('setting-temp-val').textContent = e.target.value;
-    });
-    document.getElementById('btn-toggle-key-vis').addEventListener('click', () => {
-      const inp = document.getElementById('setting-api-key');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    });
-    const closeSettings = () => modalSettings.classList.add('hidden');
-    document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
-    document.getElementById('btn-cancel-settings').addEventListener('click', closeSettings);
-    document.getElementById('btn-save-settings').addEventListener('click', () => {
-      state.settings.apiKey = document.getElementById('setting-api-key').value.trim();
-      state.settings.model = document.getElementById('setting-model').value;
-      state.settings.temperature = parseFloat(document.getElementById('setting-temp').value);
-      state.settings.corsProxy = document.getElementById('setting-proxy').value.trim();
-      saveState();
-      updateApiStatusBadge();
-      closeSettings();
-      showToast('설정이 저장되었습니다.', 'success');
-    });
-    document.getElementById('btn-reset-all-data').addEventListener('click', () => {
-      state = structuredClone(defaultState);
-      saveState();
-      updateApiStatusBadge();
-      closeSettings();
-      switchTab('library');
-      showToast('모든 서재 데이터가 초기화되었습니다.', 'info');
-    });
-
-    // Appearance Modal
+    // Appearance Bottom Sheet
     const modalApp = document.getElementById('modal-appearance');
     document.getElementById('btn-reader-appearance').addEventListener('click', () => {
-      document.getElementById('range-font-size').value = state.readerPrefs.fontSize;
-      document.getElementById('lbl-font-size').textContent = `${state.readerPrefs.fontSize}px`;
-      document.getElementById('range-line-height').value = state.readerPrefs.lineHeight;
-      document.getElementById('lbl-line-height').textContent = state.readerPrefs.lineHeight;
+      applyReaderTheme();
       modalApp.classList.remove('hidden');
     });
     document.getElementById('btn-close-appearance').addEventListener('click', () => modalApp.classList.add('hidden'));
+    modalApp.addEventListener('click', (e) => {
+      if (e.target === modalApp) modalApp.classList.add('hidden');
+    });
+
     document.querySelectorAll('.theme-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.readerPrefs.theme = btn.dataset.theme;
+        // If user explicitly chooses a light reader theme while dark sync was on, disable auto-sync so their choice sticks
+        if (['light', 'paper', 'sepia'].includes(btn.dataset.theme) && state.syncReaderDark && isAppDarkActive()) {
+          state.syncReaderDark = false;
+        }
         saveState();
         applyReaderTheme();
       });
     });
+
     document.querySelectorAll('.font-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.readerPrefs.font = btn.dataset.font;
@@ -1396,50 +2205,76 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
         applyReaderTheme();
       });
     });
-    document.getElementById('range-font-size').addEventListener('input', (e) => {
-      state.readerPrefs.fontSize = parseInt(e.target.value, 10);
-      document.getElementById('lbl-font-size').textContent = `${state.readerPrefs.fontSize}px`;
+
+    document.querySelectorAll('.margin-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.readerPrefs.margin = btn.dataset.margin;
+        saveState();
+        applyReaderTheme();
+      });
+    });
+
+    document.querySelectorAll('.orig-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.readerPrefs.originalMode = Number(btn.dataset.orig);
+        saveState();
+        renderReader();
+      });
+    });
+
+    document.getElementById('btn-font-dec').addEventListener('click', () => {
+      state.readerPrefs.fontSize = Math.max(13, state.readerPrefs.fontSize - 1);
       saveState();
       applyReaderTheme();
     });
-    document.getElementById('range-line-height').addEventListener('input', (e) => {
-      state.readerPrefs.lineHeight = parseFloat(e.target.value);
-      document.getElementById('lbl-line-height').textContent = state.readerPrefs.lineHeight;
+    document.getElementById('btn-font-inc').addEventListener('click', () => {
+      state.readerPrefs.fontSize = Math.min(26, state.readerPrefs.fontSize + 1);
+      saveState();
+      applyReaderTheme();
+    });
+    document.getElementById('btn-lh-dec').addEventListener('click', () => {
+      state.readerPrefs.lineHeight = Math.max(1.4, Number((state.readerPrefs.lineHeight - 0.1).toFixed(2)));
+      saveState();
+      applyReaderTheme();
+    });
+    document.getElementById('btn-lh-inc').addEventListener('click', () => {
+      state.readerPrefs.lineHeight = Math.min(2.3, Number((state.readerPrefs.lineHeight + 0.1).toFixed(2)));
+      saveState();
+      applyReaderTheme();
+    });
+    document.getElementById('btn-pgap-dec').addEventListener('click', () => {
+      state.readerPrefs.paraGap = Math.max(8, (state.readerPrefs.paraGap || 18) - 2);
+      saveState();
+      applyReaderTheme();
+    });
+    document.getElementById('btn-pgap-inc').addEventListener('click', () => {
+      state.readerPrefs.paraGap = Math.min(32, (state.readerPrefs.paraGap || 18) + 2);
       saveState();
       applyReaderTheme();
     });
 
-    // TOC Modal
+    // TOC Bottom Sheet
     const modalToc = document.getElementById('modal-toc');
     document.getElementById('btn-open-toc').addEventListener('click', () => {
-      const novel = state.novels.find(n => n.id === state.currentReader.novelId);
-      if (!novel) return;
-      document.getElementById('toc-novel-title').textContent = novel.title;
-      const list = document.getElementById('toc-list');
-      list.innerHTML = '';
-      [...novel.episodes].sort((a, b) => a.num - b.num).forEach(ep => {
-        const isCurrent = ep.num === state.currentReader.episodeNum;
-        const hasTrans = ep.translatedParagraphs && ep.translatedParagraphs.length > 0;
-        const item = document.createElement('button');
-        item.className = `w-full text-left px-3.5 py-2.5 rounded-xl text-sm flex items-center justify-between transition ${isCurrent ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'hover:bg-slate-100 text-slate-700'}`;
-        item.innerHTML = `
-          <span class="truncate">${escapeHtml(ep.title)}</span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full shrink-0 ml-2 ${hasTrans ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${hasTrans ? '번역됨' : '미번역'}</span>
-        `;
-        item.addEventListener('click', () => {
-          modalToc.classList.add('hidden');
-          openReader(novel.id, ep.num);
-        });
-        list.appendChild(item);
-      });
-      modalToc.classList.remove('hidden');
+      openTocModal(state.currentReader.novelId);
     });
     document.getElementById('btn-close-toc').addEventListener('click', () => modalToc.classList.add('hidden'));
+    modalToc.addEventListener('click', (e) => {
+      if (e.target === modalToc) modalToc.classList.add('hidden');
+    });
+    document.getElementById('btn-toc-add-ep').addEventListener('click', () => {
+      modalToc.classList.add('hidden');
+      if (tocTargetNovelId) {
+        loadNovelIntoForm(tocTargetNovelId);
+        switchTab('translate');
+      }
+    });
 
     // =========================================================
-    // 10. INIT
+    // 12. INIT
     // =========================================================
     window.addEventListener('DOMContentLoaded', () => {
+      applyAppTheme();
       updateApiStatusBadge();
       switchTab(state.activeTab || 'library');
       if (window.lucide) window.lucide.createIcons();
