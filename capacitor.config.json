@@ -1,0 +1,10 @@
+{
+  "appId": "com.novelbridge.app",
+  "appName": "NovelBridge",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
