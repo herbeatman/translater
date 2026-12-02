@@ -41,10 +41,16 @@ jobs:
         run: |
           npm install
           npx cap add android
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           npx cap sync android
 
       - name: Build Debug APK
+        env:
+          ANDROID_USER_HOME: ${{ github.workspace }}/../.android
         run: |
+          mkdir -p "$ANDROID_USER_HOME"
+          cp ~/.android/debug.keystore "$ANDROID_USER_HOME/debug.keystore"
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
