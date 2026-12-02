@@ -1,0 +1,111 @@
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-x: none;
+    }
+
+    /* Offline-safe fallback classes if CDN is unreachable */
+    .hidden { display: none !important; }
+    .font-sans-kr { font-family: 'Inter', 'Noto Sans KR', -apple-system, sans-serif; }
+    .font-serif-kr { font-family: 'Noto Serif KR', Georgia, serif; }
+    .font-batang-kr { font-family: 'Gowun Batang', 'Noto Serif KR', serif; }
+
+    .safe-top { padding-top: var(--sat); }
+    .safe-bottom { padding-bottom: var(--sab); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Reader Themes */
+    .reader-theme-light {
+      --r-bg: #FFFFFF;
+      --r-surface: rgba(255, 255, 255, 0.94);
+      --r-text: #1A1D21;
+      --r-muted: #6B7280;
+      --r-border: rgba(15, 23, 42, 0.08);
+      --r-card: #F8FAFC;
+    }
+    .reader-theme-paper {
+      --r-bg: #F6F3EA;
+      --r-surface: rgba(246, 243, 234, 0.95);
+      --r-text: #25221C;
+      --r-muted: #766F63;
+      --r-border: rgba(60, 50, 35, 0.1);
+      --r-card: #EFEAE0;
+    }
+    .reader-theme-sepia {
+      --r-bg: #EDE2CE;
+      --r-surface: rgba(237, 226, 206, 0.95);
+      --r-text: #33271A;
+      --r-muted: #7A6752;
+      --r-border: rgba(75, 55, 30, 0.12);
+      --r-card: #E5D7BF;
+    }
+    .reader-theme-dark {
+      --r-bg: #161920;
+      --r-surface: rgba(22, 25, 32, 0.95);
+      --r-text: #DCE1E8;
+      --r-muted: #8B95A5;
+      --r-border: rgba(255, 255, 255, 0.08);
+      --r-card: #1F242E;
+    }
+    .reader-theme-oled {
+      --r-bg: #000000;
+      --r-surface: rgba(10, 10, 12, 0.96);
+      --r-text: #D1D5DB;
+      --r-muted: #71717A;
+      --r-border: rgba(255, 255, 255, 0.1);
+      --r-card: #111216;
+    }
+
+    #view-reader {
+      background-color: var(--r-bg);
+      color: var(--r-text);
+    }
+    .reader-chrome-bar {
+      background-color: var(--r-surface);
+      color: var(--r-text);
+      border-color: var(--r-border);
+    }
+    .reader-card-surface {
+      background-color: var(--r-card);
+      border-color: var(--r-border);
+      color: var(--r-text);
+    }
+    .reader-muted { color: var(--r-muted); }
+
+    .sheet-panel {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .book-cover {
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.22), inset -1px 0 0 rgba(0, 0, 0, 0.15);
+    }
+    .book-cover::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 45%, rgba(0,0,0,0.14) 100%);
+      pointer-events: none;
+    }
+
+    input[type="range"] { accent-color: #10b981; }
