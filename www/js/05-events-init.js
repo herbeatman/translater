@@ -41,18 +41,26 @@
       btn.disabled = true;
       lbl.textContent = '불러오는 중...';
       try {
+        addAppLog('info', '회차 URL 불러오기 시작', url);
         const html = await fetchHtmlSmart(url);
-        const { paras, epTitle, novelTitle, nextUrl } = parseEpisodeHtml(html, url);
+        const { paras, epTitle, novelTitle, nextUrl, episodeNum } = parseEpisodeHtml(html, url);
         if (novelTitle && !document.getElementById('input-novel-title').value.trim()) {
           document.getElementById('input-novel-title').value = novelTitle;
+        }
+        if (episodeNum) {
+          document.getElementById('input-episode-num').value = episodeNum;
+          state.draftForm.episodeNum = episodeNum;
         }
         if (epTitle) document.getElementById('input-episode-title').value = epTitle;
         state.draftForm.nextUrl = nextUrl || '';
         document.getElementById('input-source-text').value = paras.join('\n');
         updateSourceCount();
-        showToast(nextUrl ? `${paras.length}개 문단 불러옴 (다음 화 링크 자동 감지)` : `${paras.length}개 문단을 불러왔습니다.`, 'success');
+        const epLabel = episodeNum ? `${episodeNum}화 · ` : '';
+        addAppLog('info', '회차 불러오기 완료', `${epLabel}${paras.length}문단, 제목=${epTitle}`);
+        showToast(nextUrl ? `${epLabel}${paras.length}개 문단 불러옴 (다음 화 감지)` : `${epLabel}${paras.length}개 문단을 불러왔습니다.`, 'success');
       } catch (err) {
-        showToast('APK 앱에서는 바로 불러오며, 웹 미리보기에서는 샘플 또는 직접 붙여넣기를 이용해 주세요.', 'warn');
+        addAppLog('error', 'URL 불러오기 실패', `${url}\n${err?.message || String(err)}`);
+        showToast(`URL 불러오기 실패: ${err?.message || '네트워크 오류'}`, 'error');
       } finally {
         btn.disabled = false;
         lbl.textContent = 'URL에서 원문 가져오기';
@@ -604,6 +612,7 @@
     // 13. INIT
     // =========================================================
     window.addEventListener('DOMContentLoaded', async () => {
+      ensureDebugLogUI();
       await hydrateState();
       applyAppTheme();
       updateApiStatusBadge();

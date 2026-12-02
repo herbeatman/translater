@@ -1,7 +1,119 @@
     // =========================================================
     // 6. UTILITIES, HTML/RUBY/TOC PARSERS & STREAMING AI ENGINE
     // =========================================================
+    // --- In-App Error & Debug Log Store ---
+    const appLogs = [];
+    function addAppLog(level, title, detail = '') {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const entry = { ts, level: level || 'info', title: String(title || ''), detail: String(detail || '') };
+      appLogs.unshift(entry);
+      if (appLogs.length > 120) appLogs.length = 120;
+      const badge = document.getElementById('log-error-dot');
+      if (badge && level === 'error') badge.classList.remove('hidden');
+      const modal = document.getElementById('modal-debug-log');
+      if (modal && !modal.classList.contains('hidden')) renderDebugLogModal();
+    }
+
+    function ensureDebugLogUI() {
+      if (!document.getElementById('btn-open-debug-log')) {
+        const headerRight = document.getElementById('btn-quick-theme')?.parentElement;
+        if (headerRight) {
+          const btn = document.createElement('button');
+          btn.id = 'btn-open-debug-log';
+          btn.type = 'button';
+          btn.className = 'relative h-8 px-2.5 rounded-full bg-slate-100 dark:bg-darkelev border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0 active:scale-95 transition';
+          btn.innerHTML = '로그<span id="log-error-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-darkbg"></span>';
+          btn.addEventListener('click', openDebugLogModal);
+          headerRight.insertBefore(btn, headerRight.firstChild);
+        }
+      }
+      if (!document.getElementById('modal-debug-log')) {
+        const div = document.createElement('div');
+        div.id = 'modal-debug-log';
+        div.className = 'hidden fixed inset-0 z-[80] bg-black/60 backdrop-blur-[2px] flex items-end justify-center';
+        div.innerHTML = `
+          <div class="sheet-panel bg-white dark:bg-darkcard text-slate-900 dark:text-slate-100 rounded-t-3xl w-full max-w-2xl max-h-[82dvh] flex flex-col shadow-2xl safe-bottom">
+            <div class="pt-3 pb-1"><div class="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto"></div></div>
+            <div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold">실행 · 에러 로그</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">오류 발생 시 아래 로그를 복사해 제미나이에 붙여넣어 주세요.</p>
+              </div>
+              <button id="btn-close-debug-log" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-darkelev text-xs font-semibold">닫기</button>
+            </div>
+            <div id="debug-log-list" class="p-3 overflow-y-auto space-y-2 flex-1 font-mono text-[11px]"></div>
+            <div class="p-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+              <button id="btn-copy-debug-log" type="button" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">전체 로그 복사</button>
+              <button id="btn-clear-debug-log" type="button" class="py-2.5 rounded-xl bg-slate-100 dark:bg-darkelev text-slate-700 dark:text-slate-300 text-xs font-semibold">로그 비우기</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(div);
+        div.addEventListener('click', (e) => { if (e.target === div) div.classList.add('hidden'); });
+        document.getElementById('btn-close-debug-log').addEventListener('click', () => div.classList.add('hidden'));
+        document.getElementById('btn-clear-debug-log').addEventListener('click', () => {
+          appLogs.length = 0;
+          const dot = document.getElementById('log-error-dot');
+          if (dot) dot.classList.add('hidden');
+          renderDebugLogModal();
+        });
+        document.getElementById('btn-copy-debug-log').addEventListener('click', async () => {
+          const text = appLogs.map(l => `[${l.ts}][${l.level.toUpperCase()}] ${l.title}${l.detail ? '\n  ' + l.detail : ''}`).join('\n');
+          try {
+            await navigator.clipboard.writeText(text || '(로그 없음)');
+            showToast('로그가 클립보드에 복사되었습니다.', 'success');
+          } catch (e) {
+            const ta = document.createElement('textarea');
+            ta.value = text || '(로그 없음)';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('로그가 복사되었습니다.', 'success');
+          }
+        });
+      }
+    }
+
+    function renderDebugLogModal() {
+      const list = document.getElementById('debug-log-list');
+      if (!list) return;
+      if (appLogs.length === 0) {
+        list.innerHTML = '<div class="py-10 text-center text-slate-400">기록된 로그가 없습니다.</div>';
+        return;
+      }
+      list.innerHTML = appLogs.map(l => {
+        const cls = l.level === 'error'
+          ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
+          : l.level === 'warn'
+            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300'
+            : 'bg-slate-50 dark:bg-darkelev border-slate-200/70 dark:border-slate-700/70 text-slate-700 dark:text-slate-300';
+        return `<div class="p-2.5 rounded-xl border ${cls} break-all space-y-1">
+          <div class="font-bold">[${escapeHtml(l.ts)}] [${escapeHtml(l.level.toUpperCase())}] ${escapeHtml(l.title)}</div>
+          ${l.detail ? `<div class="opacity-85 whitespace-pre-wrap">${escapeHtml(l.detail)}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function openDebugLogModal() {
+      ensureDebugLogUI();
+      const dot = document.getElementById('log-error-dot');
+      if (dot) dot.classList.add('hidden');
+      renderDebugLogModal();
+      document.getElementById('modal-debug-log').classList.remove('hidden');
+    }
+
+    window.addEventListener('error', (ev) => {
+      addAppLog('error', 'JS Runtime Error', `${ev.message} (${ev.filename || ''}:${ev.lineno || ''})`);
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const r = ev.reason;
+      addAppLog('error', 'Unhandled Promise Rejection', r?.stack || r?.message || String(r));
+    });
+
     function showToast(message, type = 'info') {
+      if (type === 'error' || type === 'warn') addAppLog(type, message);
       const container = document.getElementById('toast-container');
       const el = document.createElement('div');
       const colors = {
@@ -10,14 +122,24 @@
         warn: 'bg-amber-500 text-white',
         error: 'bg-rose-600 text-white'
       };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-semibold text-center transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = message;
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs font-semibold text-center transition-all duration-300 flex items-center justify-center gap-2 ${colors[type] || colors.info}`;
+      const span = document.createElement('span');
+      span.textContent = message;
+      el.appendChild(span);
+      if (type === 'error') {
+        const logBtn = document.createElement('button');
+        logBtn.type = 'button';
+        logBtn.className = 'px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold shrink-0 underline';
+        logBtn.textContent = '로그 보기';
+        logBtn.addEventListener('click', () => { el.remove(); openDebugLogModal(); });
+        el.appendChild(logBtn);
+      }
       container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
         el.style.transform = 'translateY(-6px)';
         setTimeout(() => el.remove(), 300);
-      }, 3000);
+      }, type === 'error' ? 6500 : 3000);
     }
 
     function openConfirm(title, message, onConfirm) {
@@ -114,6 +236,46 @@
       return clone.textContent.trim();
     }
 
+    function extractEpisodeNumber(url, epTitle, doc) {
+      // 1. Syosetu / Nocturne URL: /n1234ab/108/
+      if (url && url.includes('syosetu.com')) {
+        const m = url.match(/\/n[a-z0-9]+\/(\d+)(?:\/|$)/i);
+        if (m) return parseInt(m[1], 10);
+        const noEl = doc?.querySelector('.novel_no, .p-novel__number');
+        if (noEl) {
+          const nm = noEl.textContent.match(/(\d+)\s*\//);
+          if (nm) return parseInt(nm[1], 10);
+        }
+      }
+      // 2. Hameln URL: /novel/12345/108.html
+      if (url && url.includes('syosetu.org')) {
+        const m = url.match(/\/novel\/\d+\/(\d+)\.html/i);
+        if (m) return parseInt(m[1], 10);
+      }
+      // 3. Episode title patterns: 第108話, 108話, 제108화, 108화, #108, EP108, leading number
+      if (epTitle) {
+        const patterns = [
+          /第\s*(\d+)\s*[話章回]/,
+          /제\s*(\d+)\s*[화장회]/,
+          /(?:^|\s)(\d+)\s*[話화]/,
+          /(?:#|EP\.?|Episode\s*)(\d+)/i,
+          /^\s*(\d+)(?:\s*[\.\-:\)\]]|\s+)/
+        ];
+        for (const rx of patterns) {
+          const m = epTitle.match(rx);
+          if (m) return parseInt(m[1], 10);
+        }
+      }
+      // 4. Lookup existing TOC in library if already imported
+      if (url && typeof state !== 'undefined' && Array.isArray(state.novels)) {
+        for (const n of state.novels) {
+          const found = (n.episodes || []).find(e => e.url === url);
+          if (found && found.num) return found.num;
+        }
+      }
+      return null;
+    }
+
     function parseEpisodeHtml(html, url) {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       let paras = [], epTitle = '', novelTitle = '', nextUrl = '', prevUrl = '';
@@ -149,7 +311,8 @@
       if (paras.length === 0) {
         paras = Array.from(doc.querySelectorAll('p')).map(extractTextWithRuby).filter(Boolean);
       }
-      return { paras, epTitle, novelTitle, nextUrl, prevUrl };
+      const episodeNum = extractEpisodeNumber(url, epTitle, doc);
+      return { paras, epTitle, novelTitle, nextUrl, prevUrl, episodeNum };
     }
 
     function parseWorkTocHtml(html, url) {
@@ -212,7 +375,7 @@
     }
 
     function isRetryableOverload(status, message) {
-      return status === 503 || status === 429 || status === 500 || /high demand|overloaded|resource_exhausted|quota|temporarily/i.test(String(message || ''));
+      return status === 503 || status === 429 || status === 500 || status === 404 || /high demand|overloaded|resource_exhausted|quota|temporarily|not found|not supported/i.test(String(message || ''));
     }
 
     function buildModelFallbackChain() {
@@ -252,58 +415,68 @@
           }
 
           try {
-            // Try SSE Streaming when requested and supported
-            if (stream && typeof ReadableStream !== 'undefined') {
-              const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-              const resp = await fetch(streamUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-              });
+            addAppLog('info', `Gemini 요청 시작 (${modelId})`, `attempt=${attempt}, stream=${stream}`);
 
-              if (!resp.ok) {
-                const errData = await resp.json().catch(() => ({}));
-                const errMsg = errData?.error?.message || `HTTP ${resp.status}`;
-                const err = new Error(errMsg);
-                err.status = resp.status;
-                throw err;
-              }
+            // Try SSE Streaming only on web browsers (CapacitorHttp native fetch does not support ReadableStream)
+            const isNativeCapacitor = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+            if (stream && !isNativeCapacitor && typeof ReadableStream !== 'undefined') {
+              try {
+                const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+                const resp = await fetch(streamUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
 
-              if (resp.body && resp.body.getReader) {
-                const reader = resp.body.getReader();
-                const decoder = new TextDecoder('utf-8');
-                let buffer = '';
-                let fullText = '';
-
-                while (true) {
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  buffer += decoder.decode(value, { stream: true });
-                  const lines = buffer.split(/\r?\n/);
-                  buffer = lines.pop() || '';
-                  for (const line of lines) {
-                    if (!line.startsWith('data:')) continue;
-                    const jsonStr = line.slice(5).trim();
-                    if (!jsonStr || jsonStr === '[DONE]') continue;
-                    try {
-                      const chunk = JSON.parse(jsonStr);
-                      const piece = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                      if (piece) {
-                        fullText += piece;
-                        if (onProgress && totalParagraphs > 0) {
-                          const matches = fullText.match(/<\/p>/gi);
-                          const count = Math.min(totalParagraphs, matches ? matches.length : 0);
-                          const pct = Math.min(99, Math.round((count / totalParagraphs) * 100));
-                          onProgress({ stage: 'streaming', model: modelId, done: count, total: totalParagraphs, pct });
-                        }
-                      }
-                    } catch (parseErr) { /* partial chunk */ }
-                  }
+                if (!resp.ok) {
+                  const errData = await resp.json().catch(() => ({}));
+                  const errMsg = errData?.error?.message || `HTTP ${resp.status}`;
+                  const err = new Error(`[${modelId}] HTTP ${resp.status}: ${errMsg}`);
+                  err.status = resp.status;
+                  err.isHttp = true;
+                  throw err;
                 }
 
-                if (!fullText.trim()) throw new Error('API 응답이 비어 있습니다.');
-                if (onProgress) onProgress({ stage: 'done', model: modelId, done: totalParagraphs, total: totalParagraphs, pct: 100 });
-                return { text: fullText, modelUsed: modelId };
+                if (resp.body && typeof resp.body.getReader === 'function') {
+                  const reader = resp.body.getReader();
+                  const decoder = new TextDecoder('utf-8');
+                  let buffer = '';
+                  let fullText = '';
+
+                  while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split(/\r?\n/);
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                      if (!line.startsWith('data:')) continue;
+                      const jsonStr = line.slice(5).trim();
+                      if (!jsonStr || jsonStr === '[DONE]') continue;
+                      try {
+                        const chunk = JSON.parse(jsonStr);
+                        const piece = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        if (piece) {
+                          fullText += piece;
+                          if (onProgress && totalParagraphs > 0) {
+                            const matches = fullText.match(/<\/p>/gi);
+                            const count = Math.min(totalParagraphs, matches ? matches.length : 0);
+                            const pct = Math.min(99, Math.round((count / totalParagraphs) * 100));
+                            onProgress({ stage: 'streaming', model: modelId, done: count, total: totalParagraphs, pct });
+                          }
+                        }
+                      } catch (parseErr) { /* partial chunk */ }
+                    }
+                  }
+
+                  if (fullText.trim()) {
+                    if (onProgress) onProgress({ stage: 'done', model: modelId, done: totalParagraphs, total: totalParagraphs, pct: 100 });
+                    return { text: fullText, modelUsed: modelId };
+                  }
+                }
+              } catch (streamErr) {
+                if (streamErr && streamErr.isHttp) throw streamErr;
+                addAppLog('warn', `스트리밍 미지원 → 일반 모드로 전환 (${modelId})`, streamErr?.message || String(streamErr));
               }
             }
 
@@ -318,7 +491,8 @@
             if (!resp.ok) {
               const errData = await resp.json().catch(() => ({}));
               const errMsg = errData?.error?.message || `HTTP ${resp.status}`;
-              const err = new Error(errMsg);
+              addAppLog('error', `Gemini API 오류 (${modelId}, HTTP ${resp.status})`, errMsg);
+              const err = new Error(`[${modelId}] HTTP ${resp.status}: ${errMsg}`);
               err.status = resp.status;
               throw err;
             }
@@ -330,6 +504,7 @@
             return { text: rawOut, modelUsed: modelId };
           } catch (err) {
             lastError = err;
+            addAppLog('error', `모델 요청 실패 (${modelId})`, err?.message || String(err));
             if (!isRetryableOverload(err.status, err.message)) {
               throw err; // Hard error (e.g. bad API key) — don't retry
             }
