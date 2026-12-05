@@ -374,6 +374,11 @@
       return await res.text();
     }
 
+    function isTransientNetworkError(status, message) {
+      if (status) return false;
+      return /unable to resolve host|software caused connection abort|failed to fetch|network|timeout|timed out|socket|connection reset|connection closed|econnreset|enetunreach|abort/i.test(String(message || ''));
+    }
+
     function isRetryableOverload(status, message) {
       return status === 503 || status === 429 || status === 500 || status === 404 || /high demand|overloaded|resource_exhausted|quota|temporarily|not found|not supported/i.test(String(message || ''));
     }
@@ -403,15 +408,16 @@
 
       for (let mIdx = 0; mIdx < chain.length; mIdx++) {
         const modelId = chain[mIdx];
-        const maxAttempts = mIdx === 0 ? 2 : 1; // Retry primary once after 2s
+        const maxAttempts = mIdx === 0 ? 3 : 2; // Retry on 503 or transient mobile network drops
 
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           if (mIdx > 0 && attempt === 1) {
             if (onProgress) onProgress({ stage: 'fallback', model: modelId, done: 0, total: totalParagraphs, pct: 0 });
-            showToast(`서버 과부하로 예비 모델(${modelId})로 자동 전환합니다.`, 'warn');
+            showToast(`예비 모델(${modelId})로 자동 전환합니다.`, 'warn');
           } else if (attempt > 1) {
+            const waitMs = attempt === 2 ? 2500 : 4500;
             if (onProgress) onProgress({ stage: 'retry', model: modelId, done: 0, total: totalParagraphs, pct: 0 });
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, waitMs));
           }
 
           try {
@@ -504,8 +510,16 @@
             return { text: rawOut, modelUsed: modelId };
           } catch (err) {
             lastError = err;
-            addAppLog('error', `모델 요청 실패 (${modelId})`, err?.message || String(err));
-            if (!isRetryableOverload(err.status, err.message)) {
+            const msg = err?.message || String(err);
+            addAppLog('error', `모델 요청 실패 (${modelId})`, msg);
+            if (isTransientNetworkError(err.status, msg)) {
+              if (attempt < maxAttempts) {
+                showToast(`네트워크 일시 끊김 — 재연결 시도 중 (${attempt}/${maxAttempts - 1})`, 'warn');
+                continue;
+              }
+              throw new Error('네트워크 연결이 끊어졌습니다. (VPN·절전 모드·데이터 연결을 확인해 주세요)');
+            }
+            if (!isRetryableOverload(err.status, msg)) {
               throw err; // Hard error (e.g. bad API key) — don't retry
             }
           }

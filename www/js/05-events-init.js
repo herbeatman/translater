@@ -43,7 +43,18 @@
       try {
         addAppLog('info', '회차 URL 불러오기 시작', url);
         const html = await fetchHtmlSmart(url);
-        const { paras, epTitle, novelTitle, nextUrl, episodeNum } = parseEpisodeHtml(html, url);
+        let { paras, epTitle, novelTitle, nextUrl, episodeNum } = parseEpisodeHtml(html, url);
+        if (!episodeNum && url.includes('kakuyomu.jp')) {
+          try {
+            const workUrl = deriveWorkMainUrl(url);
+            if (workUrl && workUrl !== url) {
+              const tocHtml = await fetchHtmlSmart(workUrl);
+              const toc = parseWorkTocHtml(tocHtml, workUrl);
+              const idx = toc.episodes.findIndex(e => e.url === url);
+              if (idx >= 0) episodeNum = idx + 1;
+            }
+          } catch (tocErr) { /* ignore */ }
+        }
         if (novelTitle && !document.getElementById('input-novel-title').value.trim()) {
           document.getElementById('input-novel-title').value = novelTitle;
         }
