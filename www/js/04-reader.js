@@ -121,7 +121,11 @@
 
     window.addEventListener('scroll', updateReadingProgress, { passive: true });
 
+    let suppressNextReaderClick = false;
+    let tocSortDesc = false;
+
     async function maybePrefetchNextEpisode() {
+      if (activeForegroundTranslation || batchState.running) return;
       const novel = state.novels.find(n => n.id === state.currentReader.novelId);
       if (!novel) return;
       const sortedEps = [...novel.episodes].sort((a, b) => a.num - b.num);
@@ -390,6 +394,8 @@
             startY = ev.touches[0].clientY;
             pressTimer = setTimeout(() => {
               pressTimer = null;
+              suppressNextReaderClick = true;
+              setTimeout(() => { suppressNextReaderClick = false; }, 500);
               openParagraphActionSheet(novel.id, ep.num, idx);
             }, 460);
           }, { passive: true });
@@ -441,6 +447,21 @@
       document.getElementById('btn-next-episode').onclick = goNext;
       document.getElementById('btn-end-next').onclick = goNext;
 
+      // Ensure full-chapter re-translate button in end card
+      const endCard = document.getElementById('reader-end-card');
+      if (endCard) {
+        let reBtn = document.getElementById('btn-retranslate-chapter');
+        if (!reBtn) {
+          reBtn = document.createElement('button');
+          reBtn.id = 'btn-retranslate-chapter';
+          reBtn.type = 'button';
+          reBtn.className = 'w-full py-2.5 px-3 rounded-xl border border-current/15 text-xs font-semibold reader-muted hover:opacity-100 transition';
+          reBtn.textContent = '이 회차 전체 다시 번역하기';
+          endCard.appendChild(reBtn);
+        }
+        reBtn.onclick = () => retranslateCurrentEpisode(novel, ep);
+      }
+
       // Restore saved scroll position from lightweight scrollMap
       setTimeout(() => {
         const saved = scrollMap[`${novel.id}:${ep.num}`];
@@ -454,7 +475,89 @@
       }, 50);
     }
 
-    function openTocModal(novelId) {
+    async function retranslateCurrentEpisode(novel, ep) {
+      if (activeForegroundTranslation) {
+        showToast('이미 다른 번역이 진행 중입니다.', 'warn');
+        return;
+      }
+      const paras = ep.sourceParagraphs || [];
+      if (paras.length === 0) {
+        showToast('저장된 일본어 원문이 없어 재번역할 수 없습니다.', 'warn');
+        return;
+      }
+      activeForegroundTranslation = true;
+      setReaderLiveBanner(true, `${ep.title} 전체 재번역 중...`, 5);
+      notifyStatus(`${novel.title} 재번역 중`, `${ep.title} 시작`, false);
+      try {
+        const { paragraphs: translated, modelUsed } = await translateParagraphsWithAI(
+          paras,
+          novel.styleNote,
+          novel.glossary,
+          (info) => {
+            const cLabel = info.totalChunks ? ` [${info.chunkIdx}/${info.totalChunks}]` : '';
+            setReaderLiveBanner(true, `${ep.title} 재번역${cLabel} (${info.done}/${info.total})`, info.pct || 0);
+            notifyStatus(`${novel.title} 재번역 중`, `${ep.title} · ${info.pct || 0}%`, false);
+          },
+          {
+            onChunkDone: (partialArr) => {
+              ep.translatedParagraphs = partialArr;
+              saveState(novel);
+            }
+          }
+        );
+        ep.translatedParagraphs = translated;
+        novel.updatedAt = new Date().toISOString();
+        saveState(novel);
+        setReaderLiveBanner(false);
+        notifyStatus('재번역 완료!', `${ep.title} (${modelUsed})`, true);
+        showToast(`${ep.title} 전체 재번역 완료! (${modelUsed})`, 'success');
+        renderReader();
+      } catch (err) {
+        setReaderLiveBanner(false);
+        showToast(`재번역 실패: ${err.message}`, 'error');
+      } finally {
+        activeForegroundTranslation = false;
+      }
+    }
+
+    async function refreshNovelEpisodesFromToc(novelId) {
+      const novel = state.novels.find(n => n.id === novelId);
+      if (!novel || !novel.urlBase) {
+        showToast('작품 메인 URL이 없어 새 화를 확인할 수 없습니다.', 'warn');
+        return;
+      }
+      const btn = document.getElementById('btn-toc-refresh-eps');
+      if (btn) { btn.disabled = true; btn.textContent = '확인 중...'; }
+      try {
+        const parsed = await fetchWorkTocCached(novel.urlBase, true);
+        if (!parsed || parsed.episodes.length === 0) throw new Error('목차를 불러오지 못했습니다.');
+        let added = 0;
+        parsed.episodes.forEach(newEp => {
+          const exists = novel.episodes.find(e => e.num === newEp.num || (e.url && e.url === newEp.url));
+          if (!exists) {
+            novel.episodes.push(newEp);
+            added++;
+          } else if (newEp.nextUrl && !exists.nextUrl) {
+            exists.nextUrl = newEp.nextUrl;
+          }
+        });
+        novel.episodes.sort((a, b) => a.num - b.num);
+        if (added > 0) {
+          novel.updatedAt = new Date().toISOString();
+          saveState(novel);
+          showToast(`새 회차 ${added}화가 추가되었습니다!`, 'success');
+        } else {
+          showToast('이미 최신 회차까지 모두 등록되어 있습니다.', 'info');
+        }
+        openTocModal(novel.id, true);
+      } catch (err) {
+        showToast(`새 화 확인 실패: ${err.message}`, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '새 화 확인'; }
+      }
+    }
+
+    function openTocModal(novelId, keepOpen = false) {
       const novel = state.novels.find(n => n.id === novelId);
       if (!novel) return;
       tocTargetNovelId = novel.id;
@@ -462,9 +565,38 @@
       const translatedCount = novel.episodes.filter(e => e.translatedParagraphs && e.translatedParagraphs.length > 0).length;
       document.getElementById('toc-novel-meta').textContent = `총 ${novel.episodes.length}화 · 번역 완료 ${translatedCount}화`;
 
+      // Inject sort toggle + refresh new episodes buttons once
+      const closeBtn = document.getElementById('btn-close-toc');
+      if (closeBtn && !document.getElementById('btn-toc-sort')) {
+        const tools = document.createElement('div');
+        tools.className = 'flex items-center gap-1.5 shrink-0';
+        const sortBtn = document.createElement('button');
+        sortBtn.id = 'btn-toc-sort';
+        sortBtn.type = 'button';
+        sortBtn.className = 'px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-darkelev text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap';
+        sortBtn.addEventListener('click', () => {
+          tocSortDesc = !tocSortDesc;
+          openTocModal(tocTargetNovelId, true);
+        });
+        const refBtn = document.createElement('button');
+        refBtn.id = 'btn-toc-refresh-eps';
+        refBtn.type = 'button';
+        refBtn.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap';
+        refBtn.textContent = '새 화 확인';
+        refBtn.addEventListener('click', () => refreshNovelEpisodesFromToc(tocTargetNovelId));
+        tools.appendChild(sortBtn);
+        tools.appendChild(refBtn);
+        closeBtn.parentElement.insertBefore(tools, closeBtn);
+      }
+      const sortBtnEl = document.getElementById('btn-toc-sort');
+      if (sortBtnEl) sortBtnEl.textContent = tocSortDesc ? '최신순' : '1화순';
+
       const list = document.getElementById('toc-list');
       list.innerHTML = '';
-      [...novel.episodes].sort((a, b) => a.num - b.num).forEach(ep => {
+      const sorted = [...novel.episodes].sort((a, b) => tocSortDesc ? (b.num - a.num) : (a.num - b.num));
+      let activeItemEl = null;
+
+      sorted.forEach(ep => {
         const isCurrent = state.currentReader.novelId === novel.id && ep.num === state.currentReader.episodeNum;
         const hasTrans = ep.translatedParagraphs && ep.translatedParagraphs.length > 0;
         const item = document.createElement('button');
@@ -486,7 +618,17 @@
           document.getElementById('modal-toc').classList.add('hidden');
           openReader(novel.id, ep.num);
         });
+        if (isCurrent) activeItemEl = item;
         list.appendChild(item);
       });
-      document.getElementById('modal-toc').classList.remove('hidden');
+
+      const modal = document.getElementById('modal-toc');
+      if (!keepOpen && modal.classList.contains('hidden')) {
+        if (typeof pushBackTrap === 'function') pushBackTrap('toc');
+      }
+      modal.classList.remove('hidden');
+
+      if (activeItemEl) {
+        setTimeout(() => activeItemEl.scrollIntoView({ block: 'center', behavior: 'instant' }), 30);
+      }
     }
