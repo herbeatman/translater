@@ -366,21 +366,51 @@
       return { novelTitle: novelTitle || '제목 없는 작품', synopsis: synopsis.slice(0, 1500), episodes };
     }
 
-    async function fetchHtmlSmart(url) {
+    const tocFetchCache = new Map(); // workMainUrl -> { ts, data }
+    let activeForegroundTranslation = false;
+    let activeTranslateAbort = null;
+
+    async function fetchHtmlSmart(url, timeoutMs = 15000) {
       const proxy = state.settings.corsProxy.trim();
       const targetUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
-      const res = await fetch(targetUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.text();
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => { if (controller) controller.abort(); }, timeoutMs);
+      try {
+        const res = await Promise.race([
+          fetch(targetUrl, controller ? { signal: controller.signal } : undefined),
+          new Promise((_, reject) => setTimeout(() => reject(new Error(`사이트 응답 시간 초과 (${Math.round(timeoutMs / 1000)}초)`)), timeoutMs))
+        ]);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchWorkTocCached(workUrl, forceRefresh = false) {
+      if (!workUrl) return null;
+      const cached = tocFetchCache.get(workUrl);
+      if (!forceRefresh && cached && (Date.now() - cached.ts < 600000)) {
+        return cached.data;
+      }
+      const html = await fetchHtmlSmart(workUrl, 15000);
+      const data = parseWorkTocHtml(html, workUrl);
+      tocFetchCache.set(workUrl, { ts: Date.now(), data });
+      return data;
     }
 
     function isTransientNetworkError(status, message) {
       if (status) return false;
-      return /unable to resolve host|software caused connection abort|failed to fetch|network|timeout|timed out|socket|connection reset|connection closed|econnreset|enetunreach|abort/i.test(String(message || ''));
+      return /unable to resolve host|software caused connection abort|failed to fetch|network|timeout|timed out|시간 초과|socket|connection reset|connection closed|econnreset|enetunreach|abort/i.test(String(message || ''));
     }
 
-    function isRetryableOverload(status, message) {
-      return status === 503 || status === 429 || status === 500 || status === 404 || /high demand|overloaded|resource_exhausted|quota|temporarily|not found|not supported/i.test(String(message || ''));
+    function classifyGeminiError(status, message) {
+      const msg = String(message || '');
+      if (status === 404 || /not found|not supported/i.test(msg)) return 'not_found';
+      if (status === 429 || /resource_exhausted|quota|rate limit/i.test(msg)) return 'rate_limit';
+      if (status === 503 || status === 500 || /high demand|overloaded|temporarily|unavailable/i.test(msg)) return 'overload';
+      if (isTransientNetworkError(status, msg)) return 'network';
+      return 'hard';
     }
 
     function buildModelFallbackChain() {
@@ -395,8 +425,29 @@
       return chain;
     }
 
-    // Core Gemini caller with 503 auto-retry + fallback chain + SSE streaming progress
-    async function callGeminiWithFallback({ body, stream = false, totalParagraphs = 0, onProgress = null }) {
+    function sleepWithAbort(ms, abortSignal) {
+      return new Promise((resolve, reject) => {
+        if (abortSignal?.aborted) {
+          const e = new Error('사용자가 번역을 취소했습니다.');
+          e.isUserAbort = true;
+          reject(e);
+          return;
+        }
+        const t = setTimeout(resolve, ms);
+        if (abortSignal) {
+          const onAbort = () => {
+            clearTimeout(t);
+            const e = new Error('사용자가 번역을 취소했습니다.');
+            e.isUserAbort = true;
+            reject(e);
+          };
+          abortSignal.addEventListener('abort', onAbort, { once: true });
+        }
+      });
+    }
+
+    // Core Gemini caller: smart 404/503/429/network retry + AbortSignal + 55s timeout + finishReason check
+    async function callGeminiWithFallback({ body, stream = false, totalParagraphs = 0, onProgress = null, abortSignal = null }) {
       const apiKey = state.settings.apiKey.trim();
       const payload = { ...body };
       if (state.safetyBlockNone !== false) {
@@ -408,23 +459,29 @@
 
       for (let mIdx = 0; mIdx < chain.length; mIdx++) {
         const modelId = chain[mIdx];
-        const maxAttempts = mIdx === 0 ? 3 : 2; // Retry on 503 or transient mobile network drops
+        let attempt = 0;
+        const maxNetworkRetries = 2;
+        const maxOverloadRetries = mIdx === 0 ? 1 : 0;
+        let overloadCount = 0;
+        let networkCount = 0;
 
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        while (true) {
+          attempt++;
+          if (abortSignal?.aborted) {
+            const e = new Error('사용자가 번역을 취소했습니다.');
+            e.isUserAbort = true;
+            throw e;
+          }
+
           if (mIdx > 0 && attempt === 1) {
             if (onProgress) onProgress({ stage: 'fallback', model: modelId, done: 0, total: totalParagraphs, pct: 0 });
             showToast(`예비 모델(${modelId})로 자동 전환합니다.`, 'warn');
-          } else if (attempt > 1) {
-            const waitMs = attempt === 2 ? 2500 : 4500;
-            if (onProgress) onProgress({ stage: 'retry', model: modelId, done: 0, total: totalParagraphs, pct: 0 });
-            await new Promise(r => setTimeout(r, waitMs));
           }
 
           try {
             addAppLog('info', `Gemini 요청 시작 (${modelId})`, `attempt=${attempt}, stream=${stream}`);
             if (onProgress) onProgress({ stage: 'requesting', model: modelId, attempt, done: 0, total: totalParagraphs, pct: 0 });
 
-            // Try SSE Streaming only on web browsers (CapacitorHttp native fetch does not support ReadableStream)
             const isNativeCapacitor = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
             if (stream && !isNativeCapacitor && typeof ReadableStream !== 'undefined') {
               try {
@@ -432,7 +489,8 @@
                 const resp = await fetch(streamUrl, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload)
+                  body: JSON.stringify(payload),
+                  ...(abortSignal ? { signal: abortSignal } : {})
                 });
 
                 if (!resp.ok) {
@@ -449,8 +507,15 @@
                   const decoder = new TextDecoder('utf-8');
                   let buffer = '';
                   let fullText = '';
+                  let lastFinishReason = '';
 
                   while (true) {
+                    if (abortSignal?.aborted) {
+                      try { await reader.cancel(); } catch (e) {}
+                      const ae = new Error('사용자가 번역을 취소했습니다.');
+                      ae.isUserAbort = true;
+                      throw ae;
+                    }
                     const { done, value } = await reader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
@@ -462,7 +527,9 @@
                       if (!jsonStr || jsonStr === '[DONE]') continue;
                       try {
                         const chunk = JSON.parse(jsonStr);
-                        const piece = chunk?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                        const cand = chunk?.candidates?.[0];
+                        if (cand?.finishReason) lastFinishReason = cand.finishReason;
+                        const piece = cand?.content?.parts?.[0]?.text || '';
                         if (piece) {
                           fullText += piece;
                           if (onProgress && totalParagraphs > 0) {
@@ -477,20 +544,27 @@
                   }
 
                   if (fullText.trim()) {
+                    if (lastFinishReason && lastFinishReason !== 'STOP') {
+                      addAppLog('warn', `응답 종료 사유: ${lastFinishReason} (${modelId})`, '일부 문단이 잘렸을 수 있습니다.');
+                    }
                     if (onProgress) onProgress({ stage: 'done', model: modelId, done: totalParagraphs, total: totalParagraphs, pct: 100 });
-                    return { text: fullText, modelUsed: modelId };
+                    return { text: fullText, modelUsed: modelId, finishReason: lastFinishReason || 'STOP' };
                   }
                 }
               } catch (streamErr) {
-                if (streamErr && streamErr.isHttp) throw streamErr;
+                if (streamErr?.isUserAbort || streamErr?.isHttp) throw streamErr;
                 addAppLog('warn', `스트리밍 미지원 → 일반 모드로 전환 (${modelId})`, streamErr?.message || String(streamErr));
               }
             }
 
-            // Standard non-streaming call with 75s timeout to prevent infinite hang
+            // Standard non-streaming call with 55s timeout + user abort support
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timeoutId = setTimeout(() => { if (controller) controller.abort(); }, 75000);
+            const localCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const onExternalAbort = () => { if (localCtrl) localCtrl.abort(); };
+            if (abortSignal) abortSignal.addEventListener('abort', onExternalAbort, { once: true });
+
+            const timeoutMs = 55000;
+            const timeoutId = setTimeout(() => { if (localCtrl) localCtrl.abort(); }, timeoutMs);
             let resp;
             try {
               resp = await Promise.race([
@@ -498,12 +572,19 @@
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(payload),
-                  ...(controller ? { signal: controller.signal } : {})
+                  ...(localCtrl ? { signal: localCtrl.signal } : {})
                 }),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('요청 시간 초과 (75초)')), 75000))
+                new Promise((_, reject) => setTimeout(() => reject(new Error('요청 시간 초과 (55초)')), timeoutMs))
               ]);
             } finally {
               clearTimeout(timeoutId);
+              if (abortSignal) abortSignal.removeEventListener('abort', onExternalAbort);
+            }
+
+            if (abortSignal?.aborted) {
+              const ae = new Error('사용자가 번역을 취소했습니다.');
+              ae.isUserAbort = true;
+              throw ae;
             }
 
             if (!resp.ok) {
@@ -516,24 +597,63 @@
             }
 
             const data = await resp.json();
-            const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (!rawOut) throw new Error('API 응답이 비어 있습니다.');
+            const cand = data?.candidates?.[0];
+            const finishReason = cand?.finishReason || 'STOP';
+            const rawOut = cand?.content?.parts?.[0]?.text || '';
+            if (!rawOut) {
+              const blockReason = data?.promptFeedback?.blockReason || finishReason;
+              throw new Error(`API 응답이 비어 있습니다. (사유: ${blockReason || 'UNKNOWN'})`);
+            }
+            if (finishReason && finishReason !== 'STOP') {
+              addAppLog('warn', `응답 종료 사유: ${finishReason} (${modelId})`, '토큰 초과 또는 필터로 일부가 잘렸을 수 있습니다.');
+            }
             if (onProgress) onProgress({ stage: 'done', model: modelId, done: totalParagraphs, total: totalParagraphs, pct: 100 });
-            return { text: rawOut, modelUsed: modelId };
+            return { text: rawOut, modelUsed: modelId, finishReason };
           } catch (err) {
+            if (err?.isUserAbort || abortSignal?.aborted) {
+              const ae = new Error('사용자가 번역을 취소했습니다.');
+              ae.isUserAbort = true;
+              throw ae;
+            }
             lastError = err;
             const msg = err?.message || String(err);
-            addAppLog('error', `모델 요청 실패 (${modelId})`, msg);
-            if (isTransientNetworkError(err.status, msg)) {
-              if (attempt < maxAttempts) {
-                showToast(`네트워크 일시 끊김 — 재연결 시도 중 (${attempt}/${maxAttempts - 1})`, 'warn');
+            const kind = classifyGeminiError(err.status, msg);
+            addAppLog('error', `모델 요청 실패 (${modelId}, ${kind})`, msg);
+
+            if (kind === 'not_found') {
+              break; // Immediately jump to next fallback model (0s wait)
+            }
+            if (kind === 'rate_limit') {
+              if (mIdx < chain.length - 1) break; // Switch to another model tier immediately
+              if (overloadCount < 1) {
+                overloadCount++;
+                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 8, done: 0, total: totalParagraphs, pct: 0 });
+                await sleepWithAbort(8000, abortSignal);
+                continue;
+              }
+              break;
+            }
+            if (kind === 'overload') {
+              if (overloadCount < maxOverloadRetries) {
+                overloadCount++;
+                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 2, done: 0, total: totalParagraphs, pct: 0 });
+                await sleepWithAbort(2000, abortSignal);
+                continue;
+              }
+              break; // Move to fallback model
+            }
+            if (kind === 'network') {
+              if (networkCount < maxNetworkRetries) {
+                networkCount++;
+                const waitSec = networkCount === 1 ? 2.5 : 5;
+                showToast(`네트워크 일시 끊김 — ${waitSec}초 후 재연결 (${networkCount}/${maxNetworkRetries})`, 'warn');
+                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec, done: 0, total: totalParagraphs, pct: 0 });
+                await sleepWithAbort(waitSec * 1000, abortSignal);
                 continue;
               }
               throw new Error('네트워크 연결이 끊어졌습니다. (VPN·절전 모드·데이터 연결을 확인해 주세요)');
             }
-            if (!isRetryableOverload(err.status, msg)) {
-              throw err; // Hard error (e.g. bad API key) — don't retry
-            }
+            throw err; // Hard error (e.g. invalid API key)
           }
         }
       }
@@ -616,96 +736,152 @@
       });
     }
 
-    async function translateParagraphsWithAI(paragraphs, styleNote, glossary, onProgress = null) {
+    function isSymbolOnlyParagraph(p) {
+      const t = String(p || '').trim();
+      if (!t) return true;
+      // Contains no Japanese, Korean, Latin letters, or digits -> pure separator/punctuation
+      return !/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7afA-Za-z0-9]/.test(t);
+    }
+
+    function buildSmartChunks(items, maxChars = 2200, maxParas = 55) {
+      const chunks = [];
+      let cur = [];
+      let curChars = 0;
+      for (const item of items) {
+        const len = item.text.length;
+        if (cur.length > 0 && (cur.length >= maxParas || curChars + len > maxChars)) {
+          chunks.push(cur);
+          cur = [];
+          curChars = 0;
+        }
+        cur.push(item);
+        curChars += len;
+      }
+      if (cur.length > 0) chunks.push(cur);
+      return chunks;
+    }
+
+    function filterRelevantGlossary(paragraphs, glossary) {
+      if (!Array.isArray(glossary) || glossary.length === 0) return [];
+      const joined = paragraphs.join('\n');
+      return glossary.filter(g => g && g.src && g.tgt && joined.includes(g.src));
+    }
+
+    async function translateParagraphsWithAI(paragraphs, styleNote, glossary, onProgress = null, options = {}) {
+      const { abortSignal = null, onChunkDone = null } = options || {};
       const apiKey = state.settings.apiKey.trim();
       if (!apiKey) {
         for (let i = 1; i <= paragraphs.length; i++) {
+          if (abortSignal?.aborted) {
+            const ae = new Error('사용자가 번역을 취소했습니다.');
+            ae.isUserAbort = true;
+            throw ae;
+          }
           if (onProgress) onProgress({ stage: 'streaming', model: '데모 모드', done: i, total: paragraphs.length, pct: Math.round((i / paragraphs.length) * 100) });
-          await new Promise(r => setTimeout(r, 45));
+          await new Promise(r => setTimeout(r, 35));
         }
         return { paragraphs: demoTranslateParagraphs(paragraphs, glossary), modelUsed: '데모 모드' };
       }
 
-      const noteBlock = [
-        styleNote ? `- 번역 지침: ${styleNote}` : '',
-        (glossary && glossary.length > 0) ? `- 고유명사/치환: ${glossary.map(g => `${g.src} -> ${g.tgt}`).join(', ')}` : ''
-      ].filter(Boolean).join('\n') || '없음';
-
-      const systemInstruction = state.settings.systemPrompt.replace('{{note}}', noteBlock);
-      const CHUNK_SIZE = 35;
-
-      // Split long chapters into 35-paragraph chunks for fast progress & zero timeouts
-      if (paragraphs.length > CHUNK_SIZE) {
-        const allTranslated = [];
-        let lastModel = state.settings.model || 'gemini-4-hydrogen';
-        const total = paragraphs.length;
-        const totalChunks = Math.ceil(total / CHUNK_SIZE);
-
-        for (let c = 0; c < totalChunks; c++) {
-          const startIdx = c * CHUNK_SIZE;
-          const chunkParas = paragraphs.slice(startIdx, startIdx + CHUNK_SIZE);
-          const userPayload = buildColomoXmlInput(chunkParas);
-
-          const { text, modelUsed } = await callGeminiWithFallback({
-            body: {
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: userPayload }] }],
-              generationConfig: {
-                temperature: Number(state.settings.temperature) || 0.7,
-                topP: 0.85
-              }
-            },
-            stream: true,
-            totalParagraphs: chunkParas.length,
-            onProgress: (info) => {
-              if (!onProgress) return;
-              const doneSoFar = Math.min(total, startIdx + (info.done || 0));
-              const pct = Math.min(99, Math.round((doneSoFar / total) * 100));
-              onProgress({
-                ...info,
-                chunkIdx: c + 1,
-                totalChunks,
-                done: doneSoFar,
-                total,
-                pct
-              });
-            }
-          });
-
-          lastModel = modelUsed;
-          const parsedChunk = parseColomoXmlOutput(text, chunkParas.length, glossary);
-          allTranslated.push(...parsedChunk);
-
-          if (onProgress) {
-            const doneNow = Math.min(total, allTranslated.length);
-            onProgress({
-              stage: c === totalChunks - 1 ? 'done' : 'streaming',
-              model: lastModel,
-              chunkIdx: c + 1,
-              totalChunks,
-              done: doneNow,
-              total,
-              pct: Math.round((doneNow / total) * 100)
-            });
-          }
+      // 1) Separate pure symbol/separator lines so AI never drops/shifts IDs
+      const resultArray = new Array(paragraphs.length).fill('(번역 누락)');
+      const translatable = [];
+      paragraphs.forEach((p, idx) => {
+        if (isSymbolOnlyParagraph(p)) {
+          resultArray[idx] = p;
+        } else {
+          translatable.push({ origIdx: idx, text: p });
         }
-        return { paragraphs: allTranslated, modelUsed: lastModel };
-      }
-
-      const userPayload = buildColomoXmlInput(paragraphs);
-      const { text, modelUsed } = await callGeminiWithFallback({
-        body: {
-          systemInstruction: { parts: [{ text: systemInstruction }] },
-          contents: [{ role: 'user', parts: [{ text: userPayload }] }],
-          generationConfig: {
-            temperature: Number(state.settings.temperature) || 0.7,
-            topP: 0.85
-          }
-        },
-        stream: true,
-        totalParagraphs: paragraphs.length,
-        onProgress
       });
 
-      return { paragraphs: parseColomoXmlOutput(text, paragraphs.length, glossary), modelUsed };
+      if (translatable.length === 0) {
+        return { paragraphs: resultArray, modelUsed: state.settings.model || 'gemini-4-hydrogen' };
+      }
+
+      // 2) Smart char+paragraph chunking (max 2200 chars or 55 paras)
+      const chunks = buildSmartChunks(translatable, 2200, 55);
+      const total = translatable.length;
+      const totalChunks = chunks.length;
+      let doneTranslatable = 0;
+      let lastModel = state.settings.model || 'gemini-4-hydrogen';
+
+      async function runSingleChunk(chunkItems, chunkIdxLabel, allowSplitOnMaxTokens = true) {
+        const chunkTexts = chunkItems.map(it => it.text);
+        const relGlossary = filterRelevantGlossary(chunkTexts, glossary);
+        const noteBlock = [
+          styleNote ? `- 번역 지침: ${styleNote}` : '',
+          relGlossary.length > 0 ? `- 고유명사/치환: ${relGlossary.map(g => `${g.src} -> ${g.tgt}`).join(', ')}` : ''
+        ].filter(Boolean).join('\n') || '없음';
+
+        const systemInstruction = state.settings.systemPrompt.replace('{{note}}', noteBlock);
+        const userPayload = buildColomoXmlInput(chunkTexts);
+
+        const { text, modelUsed, finishReason } = await callGeminiWithFallback({
+          body: {
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userPayload }] }],
+            generationConfig: {
+              temperature: Number(state.settings.temperature) || 0.7,
+              topP: 0.85
+            }
+          },
+          stream: true,
+          totalParagraphs: chunkTexts.length,
+          abortSignal,
+          onProgress: (info) => {
+            if (!onProgress) return;
+            const doneSoFar = Math.min(total, doneTranslatable + (info.done || 0));
+            const pct = Math.min(99, Math.round((doneSoFar / total) * 100));
+            onProgress({
+              ...info,
+              chunkIdx: chunkIdxLabel,
+              totalChunks,
+              done: doneSoFar,
+              total,
+              pct
+            });
+          }
+        });
+
+        // If response truncated due to MAX_TOKENS, split this chunk in half and retry cleanly
+        if (finishReason === 'MAX_TOKENS' && allowSplitOnMaxTokens && chunkItems.length >= 12) {
+          addAppLog('warn', `MAX_TOKENS 감지 → 구간 자동 절반 분할 재시도 (${chunkItems.length}문단)`);
+          const mid = Math.ceil(chunkItems.length / 2);
+          const firstHalf = await runSingleChunk(chunkItems.slice(0, mid), chunkIdxLabel, false);
+          const secondHalf = await runSingleChunk(chunkItems.slice(mid), chunkIdxLabel, false);
+          return { parsed: [...firstHalf.parsed, ...secondHalf.parsed], modelUsed: secondHalf.modelUsed };
+        }
+
+        const parsed = parseColomoXmlOutput(text, chunkTexts.length, relGlossary);
+        return { parsed, modelUsed };
+      }
+
+      for (let c = 0; c < totalChunks; c++) {
+        const chunkItems = chunks[c];
+        const { parsed, modelUsed } = await runSingleChunk(chunkItems, c + 1, true);
+        lastModel = modelUsed;
+        chunkItems.forEach((it, k) => {
+          resultArray[it.origIdx] = parsed[k] || '(번역 누락)';
+        });
+        doneTranslatable += chunkItems.length;
+
+        if (typeof onChunkDone === 'function') {
+          try { onChunkDone([...resultArray], c + 1, totalChunks, lastModel); } catch (e) {}
+        }
+
+        if (onProgress) {
+          const pct = Math.round((doneTranslatable / total) * 100);
+          onProgress({
+            stage: c === totalChunks - 1 ? 'done' : 'streaming',
+            model: lastModel,
+            chunkIdx: c + 1,
+            totalChunks,
+            done: doneTranslatable,
+            total,
+            pct
+          });
+        }
+      }
+
+      return { paragraphs: resultArray, modelUsed: lastModel };
     }

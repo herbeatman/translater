@@ -48,9 +48,8 @@
           try {
             const workUrl = deriveWorkMainUrl(url);
             if (workUrl && workUrl !== url) {
-              const tocHtml = await fetchHtmlSmart(workUrl);
-              const toc = parseWorkTocHtml(tocHtml, workUrl);
-              const idx = toc.episodes.findIndex(e => e.url === url);
+              const toc = await fetchWorkTocCached(workUrl, false);
+              const idx = toc ? toc.episodes.findIndex(e => e.url === url) : -1;
               if (idx >= 0) episodeNum = idx + 1;
             }
           } catch (tocErr) { /* ignore */ }
@@ -286,6 +285,7 @@
 
     // Reader Tap: Touch Scroll (Top 25% up / Bottom 30% down) & Center Toggle Chrome
     document.getElementById('reader-content-area').addEventListener('click', (e) => {
+      if (typeof suppressNextReaderClick !== 'undefined' && suppressNextReaderClick) return;
       if (window.getSelection && window.getSelection().toString().length > 0) return;
       if (e.target.closest('button, a')) return;
 
@@ -485,8 +485,13 @@
       const novel = state.novels.find(n => n.id === batchState.novelId);
       if (!novel || batchState.selectedNums.size === 0 || batchState.running) return;
 
+      if (activeForegroundTranslation) {
+        showToast('이미 다른 번역이 진행 중입니다.', 'warn');
+        return;
+      }
       const queue = [...batchState.selectedNums].sort((a, b) => a - b);
       batchState.running = true;
+      activeForegroundTranslation = true;
       batchState.stopRequested = false;
       updateBatchRunButton();
 
@@ -497,6 +502,34 @@
       const stopBtn = document.getElementById('btn-stop-batch');
       progWrap.classList.remove('hidden');
       stopBtn.classList.remove('hidden');
+
+      // Auto-extract translation note before batch run if novel has no note yet
+      if (state.autoNoteOnFirst !== false && !novel.styleNote && (!novel.glossary || novel.glossary.length === 0) && state.settings.apiKey.trim()) {
+        progTxt.textContent = '사전 준비: 작품 번역 노트 자동 추출 중...';
+        progPct.textContent = '0%';
+        progBar.style.width = '5%';
+        try {
+          const firstEp = novel.episodes.find(e => e.num === queue[0]);
+          const { extracted } = await extractSmartNoteForContext({
+            url: firstEp?.url || novel.urlBase || '',
+            paragraphs: firstEp?.sourceParagraphs || [],
+            currentEpNum: queue[0],
+            titleInput: novel.title,
+            currentNote: '',
+            existingGlossary: [],
+            cachedNovel: novel,
+            onStatus: (m) => { progTxt.textContent = `노트 추출: ${m}`; }
+          });
+          if (extracted?.styleNote) novel.styleNote = extracted.styleNote.trim();
+          if (Array.isArray(extracted?.glossary)) {
+            novel.glossary = extracted.glossary.filter(g => g?.src && g?.tgt).map(g => ({ src: String(g.src).trim(), tgt: String(g.tgt).trim() }));
+          }
+          saveState(novel);
+          showToast(`일괄 번역 전 노트 자동 생성 완료 (고유명사 ${(novel.glossary || []).length}건)`, 'success');
+        } catch (noteErr) {
+          addAppLog('warn', '일괄 번역 사전 노트 추출 생략', noteErr?.message || '');
+        }
+      }
 
       let done = 0;
       for (let i = 0; i < queue.length; i++) {
@@ -548,6 +581,7 @@
       progPct.textContent = '100%';
       progBar.style.width = '100%';
       batchState.running = false;
+      activeForegroundTranslation = false;
       stopBtn.classList.add('hidden');
       updateBatchRunButton();
       notifyStatus('일괄 번역 완료!', `${novel.title} 총 ${done}화 저장됨`, true);
@@ -629,4 +663,46 @@
       updateApiStatusBadge();
       switchTab(state.activeTab || 'library');
       if (window.lucide) window.lucide.createIcons();
+      pushBackTrap('root');
     });
+
+    // =========================================================
+    // 14. ANDROID BACK GESTURE & MODAL NAVIGATION HANDLER
+    // =========================================================
+    function pushBackTrap(tag) {
+      try { window.history.pushState({ nb: tag || 'nav', ts: Date.now() }, ''); } catch (e) {}
+    }
+
+    function handleAndroidBack() {
+      const modalIds = ['modal-debug-log', 'modal-confirm', 'modal-para-action', 'modal-appearance', 'modal-toc'];
+      for (const id of modalIds) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          if (id === 'modal-para-action') activeParaContext = null;
+          return true;
+        }
+      }
+      if (state.activeTab === 'reader') {
+        switchTab('library');
+        return true;
+      }
+      if (state.activeTab !== 'library') {
+        switchTab('library');
+        return true;
+      }
+      return false;
+    }
+
+    window.addEventListener('popstate', () => {
+      const handled = handleAndroidBack();
+      if (handled) pushBackTrap('stay');
+    });
+
+    if (window.Capacitor?.Plugins?.App?.addListener) {
+      window.Capacitor.Plugins.App.addListener('backButton', () => {
+        if (!handleAndroidBack() && window.Capacitor?.Plugins?.App?.exitApp) {
+          window.Capacitor.Plugins.App.exitApp();
+        }
+      });
+    }
