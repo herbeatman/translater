@@ -212,11 +212,12 @@
     document.getElementById('btn-save-settings').addEventListener('click', () => {
       const selVal = document.getElementById('setting-model').value;
       const resolvedModel = selVal === '__custom__'
-        ? (document.getElementById('setting-custom-model').value.trim() || 'gemini-4-hydrogen')
+        ? (document.getElementById('setting-custom-model').value.trim() || 'gemini-3.8-flash')
         : selVal;
       state.settings.apiKey = document.getElementById('setting-api-key').value.trim();
       state.settings.model = resolvedModel;
       state.settings.fallbackModel = document.getElementById('setting-fallback-model').value;
+      if (typeof clearModelCooldown === 'function') clearModelCooldown();
       state.settings.temperature = parseFloat(document.getElementById('setting-temp').value);
       state.settings.corsProxy = document.getElementById('setting-proxy').value.trim();
       savePrefsOnly();

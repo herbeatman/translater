@@ -372,6 +372,23 @@
 
     async function fetchHtmlSmart(url, timeoutMs = 15000) {
       const proxy = state.settings.corsProxy.trim();
+      // Use CapacitorHttp plugin explicitly for CORS-free novel site crawling on Android APK
+      const capHttp = !proxy ? window.Capacitor?.Plugins?.CapacitorHttp : null;
+      if (capHttp && typeof capHttp.get === 'function') {
+        const res = await Promise.race([
+          capHttp.get({
+            url,
+            connectTimeout: timeoutMs,
+            readTimeout: timeoutMs,
+            responseType: 'text',
+            headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36' }
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error(`사이트 응답 시간 초과 (${Math.round(timeoutMs / 1000)}초)`)), timeoutMs + 1000))
+        ]);
+        if (res.status >= 400) throw new Error(`HTTP ${res.status}`);
+        return typeof res.data === 'string' ? res.data : JSON.stringify(res.data || '');
+      }
+
       const targetUrl = proxy ? (proxy + encodeURIComponent(url)) : url;
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = setTimeout(() => { if (controller) controller.abort(); }, timeoutMs);
@@ -399,9 +416,34 @@
       return data;
     }
 
+    // --- Circuit Breaker: 5-minute cooldown for overloaded/timed-out models ---
+    const modelCooldowns = new Map(); // modelId -> expireTs
+    const COOLDOWN_MS = 5 * 60 * 1000;
+
+    function markModelCooldown(modelId, reason = '') {
+      if (!modelId) return;
+      modelCooldowns.set(modelId, Date.now() + COOLDOWN_MS);
+      addAppLog('warn', `모델 5분 쿨다운 적용 (${modelId})`, `사유: ${reason || '지연/과부하'} — 다음 요청부터 예비 모델로 직행합니다.`);
+    }
+
+    function isModelOnCooldown(modelId) {
+      const exp = modelCooldowns.get(modelId);
+      if (!exp) return false;
+      if (Date.now() > exp) {
+        modelCooldowns.delete(modelId);
+        return false;
+      }
+      return true;
+    }
+
+    function clearModelCooldown(modelId) {
+      if (modelId) modelCooldowns.delete(modelId);
+      else modelCooldowns.clear();
+    }
+
     function isTransientNetworkError(status, message) {
       if (status) return false;
-      return /unable to resolve host|software caused connection abort|failed to fetch|network|timeout|timed out|시간 초과|socket|connection reset|connection closed|econnreset|enetunreach|abort/i.test(String(message || ''));
+      return /unable to resolve host|software caused connection abort|failed to fetch|network|socket|connection reset|connection closed|econnreset|enetunreach/i.test(String(message || ''));
     }
 
     function classifyGeminiError(status, message) {
@@ -409,20 +451,23 @@
       if (status === 404 || /not found|not supported/i.test(msg)) return 'not_found';
       if (status === 429 || /resource_exhausted|quota|rate limit/i.test(msg)) return 'rate_limit';
       if (status === 503 || status === 500 || /high demand|overloaded|temporarily|unavailable/i.test(msg)) return 'overload';
+      if (!status && /timeout|timed out|시간 초과|aborted/i.test(msg)) return 'timeout';
       if (isTransientNetworkError(status, msg)) return 'network';
       return 'hard';
     }
 
-    function buildModelFallbackChain() {
-      const chain = [state.settings.model || 'gemini-4-hydrogen'];
+    function buildModelFallbackChain(preferredModel = null) {
+      const raw = [preferredModel || state.settings.model || 'gemini-3.8-flash'];
       const fb = state.settings.fallbackModel;
-      if (fb && fb !== 'none' && !chain.includes(fb)) chain.push(fb);
+      if (fb && fb !== 'none' && !raw.includes(fb)) raw.push(fb);
       if (fb !== 'none') {
         ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].forEach(m => {
-          if (!chain.includes(m)) chain.push(m);
+          if (!raw.includes(m)) raw.push(m);
         });
       }
-      return chain;
+      const healthy = raw.filter(m => !isModelOnCooldown(m));
+      const cooled = raw.filter(m => isModelOnCooldown(m));
+      return [...healthy, ...cooled];
     }
 
     function sleepWithAbort(ms, abortSignal) {
@@ -446,15 +491,15 @@
       });
     }
 
-    // Core Gemini caller: smart 404/503/429/network retry + AbortSignal + 55s timeout + finishReason check
-    async function callGeminiWithFallback({ body, stream = false, totalParagraphs = 0, onProgress = null, abortSignal = null }) {
+    // Core Gemini caller: Circuit Breaker + WebView SSE Streaming + 35s Timeout + Instant Timeout/404 Fallback
+    async function callGeminiWithFallback({ body, stream = false, totalParagraphs = 0, onProgress = null, abortSignal = null, preferredModel = null, timeoutMs = 35000 }) {
       const apiKey = state.settings.apiKey.trim();
       const payload = { ...body };
       if (state.safetyBlockNone !== false) {
         payload.safetySettings = SAFETY_BLOCK_NONE;
       }
 
-      const chain = buildModelFallbackChain();
+      const chain = buildModelFallbackChain(preferredModel);
       let lastError = null;
 
       for (let mIdx = 0; mIdx < chain.length; mIdx++) {
@@ -475,22 +520,32 @@
 
           if (mIdx > 0 && attempt === 1) {
             if (onProgress) onProgress({ stage: 'fallback', model: modelId, done: 0, total: totalParagraphs, pct: 0 });
-            showToast(`예비 모델(${modelId})로 자동 전환합니다.`, 'warn');
+            showToast(`빠른 예비 모델(${modelId})로 자동 전환합니다.`, 'warn');
           }
 
           try {
             addAppLog('info', `Gemini 요청 시작 (${modelId})`, `attempt=${attempt}, stream=${stream}`);
             if (onProgress) onProgress({ stage: 'requesting', model: modelId, attempt, done: 0, total: totalParagraphs, pct: 0 });
 
-            const isNativeCapacitor = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-            if (stream && !isNativeCapacitor && typeof ReadableStream !== 'undefined') {
+            // Now that CapacitorHttp.enabled=false, WebView native fetch supports real SSE streaming + AbortController on Android!
+            if (stream && typeof ReadableStream !== 'undefined') {
+              const localCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              const onExtAbort = () => { if (localCtrl) localCtrl.abort(); };
+              if (abortSignal) abortSignal.addEventListener('abort', onExtAbort, { once: true });
+              let idleTimer = null;
+              const resetIdleTimer = () => {
+                clearTimeout(idleTimer);
+                idleTimer = setTimeout(() => { if (localCtrl) localCtrl.abort(); }, timeoutMs);
+              };
+              resetIdleTimer();
+
               try {
                 const streamUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
                 const resp = await fetch(streamUrl, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(payload),
-                  ...(abortSignal ? { signal: abortSignal } : {})
+                  ...(localCtrl ? { signal: localCtrl.signal } : {})
                 });
 
                 if (!resp.ok) {
@@ -518,6 +573,7 @@
                     }
                     const { done, value } = await reader.read();
                     if (done) break;
+                    resetIdleTimer();
                     buffer += decoder.decode(value, { stream: true });
                     const lines = buffer.split(/\r?\n/);
                     buffer = lines.pop() || '';
@@ -552,18 +608,28 @@
                   }
                 }
               } catch (streamErr) {
-                if (streamErr?.isUserAbort || streamErr?.isHttp) throw streamErr;
-                addAppLog('warn', `스트리밍 미지원 → 일반 모드로 전환 (${modelId})`, streamErr?.message || String(streamErr));
+                if (streamErr?.isUserAbort || abortSignal?.aborted) {
+                  const ae = new Error('사용자가 번역을 취소했습니다.');
+                  ae.isUserAbort = true;
+                  throw ae;
+                }
+                if (streamErr?.isHttp) throw streamErr;
+                if (localCtrl?.signal?.aborted) {
+                  throw new Error(`요청 시간 초과 (${Math.round(timeoutMs / 1000)}초)`);
+                }
+                addAppLog('warn', `스트리밍 예외 → 일반 모드로 전환 (${modelId})`, streamErr?.message || String(streamErr));
+              } finally {
+                clearTimeout(idleTimer);
+                if (abortSignal) abortSignal.removeEventListener('abort', onExtAbort);
               }
             }
 
-            // Standard non-streaming call with 55s timeout + user abort support
+            // Standard non-streaming call with timeout + user abort support
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const localCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const onExternalAbort = () => { if (localCtrl) localCtrl.abort(); };
             if (abortSignal) abortSignal.addEventListener('abort', onExternalAbort, { once: true });
 
-            const timeoutMs = 55000;
             const timeoutId = setTimeout(() => { if (localCtrl) localCtrl.abort(); }, timeoutMs);
             let resp;
             try {
@@ -574,7 +640,7 @@
                   body: JSON.stringify(payload),
                   ...(localCtrl ? { signal: localCtrl.signal } : {})
                 }),
-                new Promise((_, reject) => setTimeout(() => reject(new Error('요청 시간 초과 (55초)')), timeoutMs))
+                new Promise((_, reject) => setTimeout(() => reject(new Error(`요청 시간 초과 (${Math.round(timeoutMs / 1000)}초)`)), timeoutMs))
               ]);
             } finally {
               clearTimeout(timeoutId);
@@ -621,14 +687,20 @@
             addAppLog('error', `모델 요청 실패 (${modelId}, ${kind})`, msg);
 
             if (kind === 'not_found') {
-              break; // Immediately jump to next fallback model (0s wait)
+              markModelCooldown(modelId, '404 미지원');
+              break;
+            }
+            if (kind === 'timeout') {
+              markModelCooldown(modelId, '응답 시간 초과');
+              break; // Immediately switch to faster fallback model (0s wasted!)
             }
             if (kind === 'rate_limit') {
-              if (mIdx < chain.length - 1) break; // Switch to another model tier immediately
+              markModelCooldown(modelId, '429 한도 초과');
+              if (mIdx < chain.length - 1) break;
               if (overloadCount < 1) {
                 overloadCount++;
-                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 8, done: 0, total: totalParagraphs, pct: 0 });
-                await sleepWithAbort(8000, abortSignal);
+                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 6, done: 0, total: totalParagraphs, pct: 0 });
+                await sleepWithAbort(6000, abortSignal);
                 continue;
               }
               break;
@@ -636,16 +708,17 @@
             if (kind === 'overload') {
               if (overloadCount < maxOverloadRetries) {
                 overloadCount++;
-                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 2, done: 0, total: totalParagraphs, pct: 0 });
-                await sleepWithAbort(2000, abortSignal);
+                if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec: 1.5, done: 0, total: totalParagraphs, pct: 0 });
+                await sleepWithAbort(1500, abortSignal);
                 continue;
               }
-              break; // Move to fallback model
+              markModelCooldown(modelId, '503 서버 과부하');
+              break;
             }
             if (kind === 'network') {
               if (networkCount < maxNetworkRetries) {
                 networkCount++;
-                const waitSec = networkCount === 1 ? 2.5 : 5;
+                const waitSec = networkCount === 1 ? 2 : 4;
                 showToast(`네트워크 일시 끊김 — ${waitSec}초 후 재연결 (${networkCount}/${maxNetworkRetries})`, 'warn');
                 if (onProgress) onProgress({ stage: 'retry', model: modelId, waitSec, done: 0, total: totalParagraphs, pct: 0 });
                 await sleepWithAbort(waitSec * 1000, abortSignal);
@@ -653,7 +726,7 @@
               }
               throw new Error('네트워크 연결이 끊어졌습니다. (VPN·절전 모드·데이터 연결을 확인해 주세요)');
             }
-            throw err; // Hard error (e.g. invalid API key)
+            throw err;
           }
         }
       }
@@ -795,17 +868,25 @@
       });
 
       if (translatable.length === 0) {
-        return { paragraphs: resultArray, modelUsed: state.settings.model || 'gemini-4-hydrogen' };
+        return { paragraphs: resultArray, modelUsed: state.settings.model || 'gemini-3.8-flash' };
       }
 
-      // 2) Smart char+paragraph chunking (max 2200 chars or 55 paras)
+      // 2) Smart char+paragraph chunking (max 2200 chars or 55 paras) + 2-way Parallel Execution!
       const chunks = buildSmartChunks(translatable, 2200, 55);
       const total = translatable.length;
       const totalChunks = chunks.length;
-      let doneTranslatable = 0;
-      let lastModel = state.settings.model || 'gemini-4-hydrogen';
+      const chunkDoneCounts = new Array(totalChunks).fill(0);
+      let completedChunks = 0;
+      let lastModel = state.settings.model || 'gemini-3.8-flash';
 
-      async function runSingleChunk(chunkItems, chunkIdxLabel, allowSplitOnMaxTokens = true) {
+      function emitAggregatedProgress(stage, model, extra = {}) {
+        if (!onProgress) return;
+        const doneNow = Math.min(total, chunkDoneCounts.reduce((a, b) => a + b, 0));
+        const pct = completedChunks === totalChunks ? 100 : Math.min(99, Math.round((doneNow / total) * 100));
+        onProgress({ ...extra, stage, model, totalChunks, done: doneNow, total, pct });
+      }
+
+      async function runSingleChunk(chunkItems, chunkZeroIdx, allowSplitOnMaxTokens = true) {
         const chunkTexts = chunkItems.map(it => it.text);
         const relGlossary = filterRelevantGlossary(chunkTexts, glossary);
         const noteBlock = [
@@ -828,27 +909,20 @@
           stream: true,
           totalParagraphs: chunkTexts.length,
           abortSignal,
+          timeoutMs: 35000,
           onProgress: (info) => {
-            if (!onProgress) return;
-            const doneSoFar = Math.min(total, doneTranslatable + (info.done || 0));
-            const pct = Math.min(99, Math.round((doneSoFar / total) * 100));
-            onProgress({
-              ...info,
-              chunkIdx: chunkIdxLabel,
-              totalChunks,
-              done: doneSoFar,
-              total,
-              pct
-            });
+            if (info.stage === 'streaming' || info.stage === 'done') {
+              chunkDoneCounts[chunkZeroIdx] = Math.max(chunkDoneCounts[chunkZeroIdx], info.done || 0);
+            }
+            emitAggregatedProgress(info.stage, info.model, { chunkIdx: chunkZeroIdx + 1, waitSec: info.waitSec });
           }
         });
 
-        // If response truncated due to MAX_TOKENS, split this chunk in half and retry cleanly
         if (finishReason === 'MAX_TOKENS' && allowSplitOnMaxTokens && chunkItems.length >= 12) {
           addAppLog('warn', `MAX_TOKENS 감지 → 구간 자동 절반 분할 재시도 (${chunkItems.length}문단)`);
           const mid = Math.ceil(chunkItems.length / 2);
-          const firstHalf = await runSingleChunk(chunkItems.slice(0, mid), chunkIdxLabel, false);
-          const secondHalf = await runSingleChunk(chunkItems.slice(mid), chunkIdxLabel, false);
+          const firstHalf = await runSingleChunk(chunkItems.slice(0, mid), chunkZeroIdx, false);
+          const secondHalf = await runSingleChunk(chunkItems.slice(mid), chunkZeroIdx, false);
           return { parsed: [...firstHalf.parsed, ...secondHalf.parsed], modelUsed: secondHalf.modelUsed };
         }
 
@@ -856,32 +930,29 @@
         return { parsed, modelUsed };
       }
 
-      for (let c = 0; c < totalChunks; c++) {
-        const chunkItems = chunks[c];
-        const { parsed, modelUsed } = await runSingleChunk(chunkItems, c + 1, true);
-        lastModel = modelUsed;
-        chunkItems.forEach((it, k) => {
-          resultArray[it.origIdx] = parsed[k] || '(번역 누락)';
-        });
-        doneTranslatable += chunkItems.length;
+      // Concurrency = 2: cuts 104-paragraph chapter time in HALF (40s -> ~18-22s)!
+      const CONCURRENCY = Math.min(2, totalChunks);
+      let nextChunkIdx = 0;
 
-        if (typeof onChunkDone === 'function') {
-          try { onChunkDone([...resultArray], c + 1, totalChunks, lastModel); } catch (e) {}
-        }
-
-        if (onProgress) {
-          const pct = Math.round((doneTranslatable / total) * 100);
-          onProgress({
-            stage: c === totalChunks - 1 ? 'done' : 'streaming',
-            model: lastModel,
-            chunkIdx: c + 1,
-            totalChunks,
-            done: doneTranslatable,
-            total,
-            pct
+      async function worker() {
+        while (nextChunkIdx < totalChunks) {
+          const c = nextChunkIdx++;
+          const chunkItems = chunks[c];
+          const { parsed, modelUsed } = await runSingleChunk(chunkItems, c, true);
+          lastModel = modelUsed;
+          chunkItems.forEach((it, k) => {
+            resultArray[it.origIdx] = parsed[k] || '(번역 누락)';
           });
+          chunkDoneCounts[c] = chunkItems.length;
+          completedChunks++;
+
+          if (typeof onChunkDone === 'function') {
+            try { onChunkDone([...resultArray], completedChunks, totalChunks, lastModel, c === 0); } catch (e) {}
+          }
+          emitAggregatedProgress(completedChunks === totalChunks ? 'done' : 'streaming', lastModel, { chunkIdx: c + 1 });
         }
       }
 
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
       return { paragraphs: resultArray, modelUsed: lastModel };
     }

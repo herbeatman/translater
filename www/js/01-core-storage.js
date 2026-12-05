@@ -221,8 +221,8 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       notifyProgress: true,
       settings: {
         apiKey: '',
-        model: 'gemini-4-hydrogen',
-        fallbackModel: 'gemini-3.8-flash',
+        model: 'gemini-3.8-flash',
+        fallbackModel: 'gemini-3.6-flash',
         temperature: 0.7,
         corsProxy: '',
         systemPrompt: DEFAULT_SYSTEM_PROMPT
@@ -307,6 +307,7 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
           autoPrefetch: state.autoPrefetch,
           safetyBlockNone: state.safetyBlockNone,
           notifyProgress: state.notifyProgress,
+          migratedTo38Flash: !!state.migratedTo38Flash,
           settings: state.settings,
           readerPrefs: state.readerPrefs,
           currentReader: state.currentReader
@@ -351,7 +352,17 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       const base = loadedPrefs || legacyState || {};
       const mergedSettings = { ...defaultState.settings, ...(base.settings || {}) };
       if (['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'].includes(mergedSettings.model)) {
-        mergedSettings.model = 'gemini-4-hydrogen';
+        mergedSettings.model = 'gemini-3.8-flash';
+      }
+      let didMigrate38 = !!base.migratedTo38Flash;
+      if (!didMigrate38) {
+        if (mergedSettings.model === 'gemini-4-hydrogen') {
+          mergedSettings.model = 'gemini-3.8-flash';
+        }
+        if (mergedSettings.fallbackModel === 'gemini-3.8-flash') {
+          mergedSettings.fallbackModel = 'gemini-3.6-flash';
+        }
+        didMigrate38 = true;
       }
       const mergedReader = { ...defaultState.readerPrefs, ...(base.readerPrefs || {}) };
       if (!['light', 'paper', 'sepia', 'dark', 'oled'].includes(mergedReader.theme)) {
@@ -361,10 +372,12 @@ HTML 구조를 훼손하거나 삭제하지 않고 그대로 유지하며, <main
       state = {
         ...structuredClone(defaultState),
         ...base,
+        migratedTo38Flash: didMigrate38,
         settings: mergedSettings,
         readerPrefs: mergedReader,
         draftForm: structuredClone(defaultState.draftForm)
       };
+      if (!base.migratedTo38Flash) savePrefsOnly();
 
       // Load novels from IndexedDB (migrate from legacy localStorage if IDB is empty)
       if (idbAvailable) {

@@ -456,17 +456,29 @@ ${tocSummary ? tocSummary.slice(0, 3000) : '없음'}
 [핵심 회차 본문]
 ${sampledSections.join('\n\n').slice(0, 20000)}`;
 
-      const { text } = await callGeminiWithFallback({
-        body: {
-          contents: [{ role: 'user', parts: [{ text: finalPrompt }] }],
-          generationConfig: { temperature: 0.3, responseMimeType: 'application/json' }
-        },
-        stream: false,
-        abortSignal
-      });
-      const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-      const extracted = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+      // Always use fast Flash model + 22s cap + 1 JSON parse retry for Step 1 note extraction
+      let extracted = null;
+      for (let parseTry = 0; parseTry < 2; parseTry++) {
+        const { text } = await callGeminiWithFallback({
+          body: {
+            contents: [{ role: 'user', parts: [{ text: finalPrompt }] }],
+            generationConfig: { temperature: 0.25, responseMimeType: 'application/json' }
+          },
+          stream: false,
+          abortSignal,
+          preferredModel: 'gemini-3.8-flash',
+          timeoutMs: 22000
+        });
+        try {
+          const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+          extracted = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+          break;
+        } catch (jsonErr) {
+          if (parseTry === 1) throw jsonErr;
+          addAppLog('warn', '노트 JSON 파싱 오류 → 1회 자동 재시도', jsonErr.message);
+        }
+      }
       return { extracted, analyzedEpNums };
     }
 
@@ -617,6 +629,7 @@ ${sampledSections.join('\n\n').slice(0, 20000)}`;
 
       let savedPartialNovel = null;
       let partialChunksSaved = 0;
+      let openedEarlyReader = false;
 
       try {
         let styleNote = document.getElementById('input-style-note').value.trim();
@@ -712,11 +725,21 @@ ${sampledSections.join('\n\n').slice(0, 20000)}`;
             },
             {
               abortSignal,
-              onChunkDone: (partialArr, chunkIdx) => {
-                partialChunksSaved = chunkIdx;
+              onChunkDone: (partialArr, completedCount, totalChunks, modelName, isFirstChunk) => {
+                partialChunksSaved = completedCount;
                 ep.translatedParagraphs = partialArr;
                 novel.updatedAt = new Date().toISOString();
                 saveState(novel);
+                // Early Reader Open: as soon as Chunk 1 is ready, let user start reading immediately!
+                if (isFirstChunk && totalChunks > 1 && !openedEarlyReader && !abortSignal?.aborted) {
+                  openedEarlyReader = true;
+                  openReader(novel.id, episodeNum);
+                  setReaderLiveBanner(true, `앞부분 도착! 뒷부분 번역 중 (${completedCount}/${totalChunks}구간)`, Math.round((completedCount / totalChunks) * 100));
+                  showToast('앞부분부터 먼저 열었습니다! 뒷부분이 이어서 채워집니다.', 'success');
+                } else if (openedEarlyReader && state.activeTab === 'reader' && state.currentReader.novelId === novel.id && state.currentReader.episodeNum === episodeNum) {
+                  const pctNow = Math.round((completedCount / totalChunks) * 100);
+                  setReaderLiveBanner(completedCount < totalChunks, `뒷부분 번역 중 (${completedCount}/${totalChunks}구간)`, pctNow);
+                }
               }
             }
           );
@@ -729,9 +752,16 @@ ${sampledSections.join('\n\n').slice(0, 20000)}`;
         ep.translatedParagraphs = translatedParagraphs;
         novel.updatedAt = new Date().toISOString();
         saveState(novel);
+        setReaderLiveBanner(false);
         notifyStatus('번역 완료!', `${title} · ${episodeTitle} 서재에 저장됨`, true);
         showToast(`번역 완료! (${modelUsed})`, 'success');
-        openReader(novel.id, episodeNum);
+        if (openedEarlyReader && state.activeTab === 'reader' && state.currentReader.novelId === novel.id && state.currentReader.episodeNum === episodeNum) {
+          const keepY = window.scrollY || 0;
+          renderReader();
+          setTimeout(() => window.scrollTo({ top: keepY, behavior: 'instant' }), 60);
+        } else {
+          openReader(novel.id, episodeNum);
+        }
       } catch (err) {
         if (err?.isUserAbort) {
           const msg = partialChunksSaved > 0
@@ -759,7 +789,7 @@ ${sampledSections.join('\n\n').slice(0, 20000)}`;
     function syncModelSelectUI(modelId) {
       const sel = document.getElementById('setting-model');
       const customInp = document.getElementById('setting-custom-model');
-      const target = modelId || 'gemini-4-hydrogen';
+      const target = modelId || 'gemini-3.8-flash';
       const hasOption = Array.from(sel.options).some(opt => opt.value === target && opt.value !== '__custom__');
       if (hasOption) {
         sel.value = target;
@@ -773,8 +803,8 @@ ${sampledSections.join('\n\n').slice(0, 20000)}`;
 
     function renderSettingsForm() {
       document.getElementById('setting-api-key').value = state.settings.apiKey || '';
-      syncModelSelectUI(state.settings.model || 'gemini-4-hydrogen');
-      document.getElementById('setting-fallback-model').value = state.settings.fallbackModel || 'gemini-3.8-flash';
+      syncModelSelectUI(state.settings.model || 'gemini-3.8-flash');
+      document.getElementById('setting-fallback-model').value = state.settings.fallbackModel || 'gemini-3.6-flash';
       document.getElementById('setting-temp').value = state.settings.temperature ?? 0.7;
       document.getElementById('setting-temp-val').textContent = state.settings.temperature ?? 0.7;
       document.getElementById('setting-proxy').value = state.settings.corsProxy || '';
