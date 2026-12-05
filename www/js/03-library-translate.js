@@ -588,26 +588,50 @@ ${sampledSections.join('\n\n').slice(0, 26000)}`;
         progSub.textContent = `모델: ${state.settings.apiKey.trim() ? state.settings.model : '데모 모드'}`;
         notifyStatus(`${title} 번역 중`, `${episodeTitle} 번역 시작 (0%)`, false);
 
-        const { paragraphs: translatedParagraphs, modelUsed } = await translateParagraphsWithAI(
-          paragraphs,
-          styleNote,
-          glossary,
-          (info) => {
-            if (info.stage === 'retry') {
-              progSub.textContent = `${info.model} 일시 과부하 — 2초 후 재시도 중...`;
-              return;
+        let reqStartedAt = Date.now();
+        let activeModelLabel = state.settings.apiKey.trim() ? state.settings.model : '데모 모드';
+        let activeChunkLabel = '';
+        const elapsedTimer = setInterval(() => {
+          const sec = Math.floor((Date.now() - reqStartedAt) / 1000);
+          progSub.textContent = `${activeModelLabel} 응답 생성 중...${activeChunkLabel} (${sec}초 경과)`;
+        }, 1000);
+
+        let translatedParagraphs, modelUsed;
+        try {
+          const result = await translateParagraphsWithAI(
+            paragraphs,
+            styleNote,
+            glossary,
+            (info) => {
+              activeChunkLabel = info.totalChunks ? ` [${info.chunkIdx}/${info.totalChunks}구간]` : '';
+              if (info.stage === 'retry') {
+                progSub.textContent = `${info.model} 일시 과부하/끊김 — 잠시 후 재시도 중...`;
+                return;
+              }
+              if (info.stage === 'fallback') {
+                activeModelLabel = info.model;
+                reqStartedAt = Date.now();
+                progSub.textContent = `예비 모델(${info.model})로 자동 전환됨`;
+                return;
+              }
+              if (info.stage === 'requesting') {
+                activeModelLabel = info.model;
+                reqStartedAt = Date.now();
+                progSub.textContent = `${info.model} 응답 생성 중...${activeChunkLabel}`;
+                return;
+              }
+              progTxt.textContent = `본문 번역 중 (${info.done} / ${info.total}문단)`;
+              progPct.textContent = `${info.pct}%`;
+              progBar.style.width = `${info.pct}%`;
+              progSub.textContent = `사용 모델: ${info.model}${activeChunkLabel}`;
+              notifyStatus(`${title} 번역 중`, `${episodeTitle} · ${info.done}/${info.total}문단 (${info.pct}%)`, false);
             }
-            if (info.stage === 'fallback') {
-              progSub.textContent = `예비 모델(${info.model})로 자동 전환됨`;
-              return;
-            }
-            progTxt.textContent = `본문 번역 중 (${info.done} / ${info.total}문단)`;
-            progPct.textContent = `${info.pct}%`;
-            progBar.style.width = `${info.pct}%`;
-            progSub.textContent = `사용 모델: ${info.model}`;
-            notifyStatus(`${title} 번역 중`, `${episodeTitle} · ${info.done}/${info.total}문단 (${info.pct}%)`, false);
-          }
-        );
+          );
+          translatedParagraphs = result.paragraphs;
+          modelUsed = result.modelUsed;
+        } finally {
+          clearInterval(elapsedTimer);
+        }
 
         const siteInfo = detectSite(url);
         let novel = state.novels.find(n => n.title === title);

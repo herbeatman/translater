@@ -422,6 +422,7 @@
 
           try {
             addAppLog('info', `Gemini 요청 시작 (${modelId})`, `attempt=${attempt}, stream=${stream}`);
+            if (onProgress) onProgress({ stage: 'requesting', model: modelId, attempt, done: 0, total: totalParagraphs, pct: 0 });
 
             // Try SSE Streaming only on web browsers (CapacitorHttp native fetch does not support ReadableStream)
             const isNativeCapacitor = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -486,13 +487,24 @@
               }
             }
 
-            // Standard non-streaming fallback
+            // Standard non-streaming call with 75s timeout to prevent infinite hang
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = setTimeout(() => { if (controller) controller.abort(); }, 75000);
+            let resp;
+            try {
+              resp = await Promise.race([
+                fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                  ...(controller ? { signal: controller.signal } : {})
+                }),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('요청 시간 초과 (75초)')), 75000))
+              ]);
+            } finally {
+              clearTimeout(timeoutId);
+            }
 
             if (!resp.ok) {
               const errData = await resp.json().catch(() => ({}));
@@ -620,8 +632,67 @@
       ].filter(Boolean).join('\n') || '없음';
 
       const systemInstruction = state.settings.systemPrompt.replace('{{note}}', noteBlock);
-      const userPayload = buildColomoXmlInput(paragraphs);
+      const CHUNK_SIZE = 35;
 
+      // Split long chapters into 35-paragraph chunks for fast progress & zero timeouts
+      if (paragraphs.length > CHUNK_SIZE) {
+        const allTranslated = [];
+        let lastModel = state.settings.model || 'gemini-4-hydrogen';
+        const total = paragraphs.length;
+        const totalChunks = Math.ceil(total / CHUNK_SIZE);
+
+        for (let c = 0; c < totalChunks; c++) {
+          const startIdx = c * CHUNK_SIZE;
+          const chunkParas = paragraphs.slice(startIdx, startIdx + CHUNK_SIZE);
+          const userPayload = buildColomoXmlInput(chunkParas);
+
+          const { text, modelUsed } = await callGeminiWithFallback({
+            body: {
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ role: 'user', parts: [{ text: userPayload }] }],
+              generationConfig: {
+                temperature: Number(state.settings.temperature) || 0.7,
+                topP: 0.85
+              }
+            },
+            stream: true,
+            totalParagraphs: chunkParas.length,
+            onProgress: (info) => {
+              if (!onProgress) return;
+              const doneSoFar = Math.min(total, startIdx + (info.done || 0));
+              const pct = Math.min(99, Math.round((doneSoFar / total) * 100));
+              onProgress({
+                ...info,
+                chunkIdx: c + 1,
+                totalChunks,
+                done: doneSoFar,
+                total,
+                pct
+              });
+            }
+          });
+
+          lastModel = modelUsed;
+          const parsedChunk = parseColomoXmlOutput(text, chunkParas.length, glossary);
+          allTranslated.push(...parsedChunk);
+
+          if (onProgress) {
+            const doneNow = Math.min(total, allTranslated.length);
+            onProgress({
+              stage: c === totalChunks - 1 ? 'done' : 'streaming',
+              model: lastModel,
+              chunkIdx: c + 1,
+              totalChunks,
+              done: doneNow,
+              total,
+              pct: Math.round((doneNow / total) * 100)
+            });
+          }
+        }
+        return { paragraphs: allTranslated, modelUsed: lastModel };
+      }
+
+      const userPayload = buildColomoXmlInput(paragraphs);
       const { text, modelUsed } = await callGeminiWithFallback({
         body: {
           systemInstruction: { parts: [{ text: systemInstruction }] },
